@@ -20,15 +20,17 @@
         android:name="android.permission.NEARBY_WIFI_DEVICES"
         android:usesPermissionFlags="neverForLocation"
         tools:targetApi="33" />
-    <!-- Only while the talk button is held. -->
+    <!-- Only while the talk button is held, or during a call. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Calls: switching to call audio and the loudspeaker. -->
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <!-- Keeps listening with the screen off, like a real walkie-talkie. -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- Only for scanning an invite QR code. -->
+    <!-- Scanning an invite QR code, and video in calls, only while the app is on screen. -->
     <uses-permission android:name="android.permission.CAMERA" />
 
     <uses-feature

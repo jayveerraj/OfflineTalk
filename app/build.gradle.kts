@@ -23,6 +23,10 @@ android {
         // Each CI build gets a higher number, so a new APK installs as an update over the old one.
         versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
         versionName = "1.0.$versionCode"
+        // WebRTC (for calls) is native code; only phone processors are included, to keep the APK small.
+        ndk {
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+        }
     }
     buildFeatures {
         compose = true
@@ -36,6 +40,10 @@ android {
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
+        }
+        // Compressed in the APK: a much smaller download, unpacked once when installed.
+        jniLibs {
+            useLegacyPackaging = true
         }
     }
     signingConfigs {
@@ -76,5 +84,6 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.zxing.core)
     implementation(libs.zxing.android.embedded)
+    implementation(libs.webrtc)
     testImplementation(libs.kotlin.test.junit)
 }

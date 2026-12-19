@@ -3,7 +3,10 @@ package com.jayveerraj.walkietalkie.net
 import java.net.InetAddress
 
 /** Another phone running the app. [name] is null for phones on another private channel. */
-data class Peer(val id: Long, val room: Int, val name: String?, val address: InetAddress, val lastSeen: Long)
+data class Peer(val id: Long, val room: Int, val name: String?, val address: InetAddress, val lastSeen: Long, val flags: Int = 0) {
+    val inCall: Boolean get() = flags and Packets.FLAG_IN_CALL != 0
+    val video: Boolean get() = flags and Packets.FLAG_VIDEO != 0
+}
 
 /** The phones heard from recently. Thread-safe. */
 class PeerTable(private val timeoutMs: Long) {
@@ -12,12 +15,12 @@ class PeerTable(private val timeoutMs: Long) {
     private val peers = LinkedHashMap<Long, Peer>()
 
     @Synchronized
-    fun seen(id: Long, room: Int, name: String?, address: InetAddress, now: Long): Change {
+    fun seen(id: Long, room: Int, name: String?, address: InetAddress, now: Long, flags: Int = 0): Change {
         val old = peers[id]
-        peers[id] = Peer(id, room, name, address, now)
+        peers[id] = Peer(id, room, name, address, now, flags)
         return when {
             old == null -> Change.NEW
-            old.room != room || old.name != name || old.address != address -> Change.CHANGED
+            old.room != room || old.name != name || old.address != address || old.flags != flags -> Change.CHANGED
             else -> Change.SAME
         }
     }

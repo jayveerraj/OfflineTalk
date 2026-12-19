@@ -22,6 +22,7 @@ class Radio(private val listener: Listener) {
         fun onPeers(peers: List<Peer>)
         fun onAudio(sender: Long, burst: Int, index: Int, ulaw: ByteArray)
         fun onEnd(sender: Long, burst: Int)
+        fun onSignal(sender: Long, kind: Int, payload: String)
     }
 
     /** The current channel. [room] is 0 while a private channel's key is still being made. */
@@ -33,14 +34,16 @@ class Radio(private val listener: Listener) {
     private val seq = AtomicInteger()
     private val peers = PeerTable(PEER_TIMEOUT_MS)
     private val transport = Transport(Packets.PORT, ::receive)
+    private val signaling = Signaling(Packets.PORT, ::receiveSignal)
     private val executor = Executors.newSingleThreadScheduledExecutor { Thread(it, "radio").apply { isDaemon = true } }
     @Volatile private var tuning = Tuning(0, null)
     @Volatile private var name = ""
+    @Volatile private var flags = 0
     @Volatile private var ownAddresses: Set<InetAddress> = emptySet()
     @Volatile private var localAddresses: List<LocalAddress> = emptyList()
     private val hints = ConcurrentHashMap<InetAddress, Long>()
     private val lastDirect = ConcurrentHashMap<InetAddress, Long>()
-    // Only used on the receive thread.
+    // Used by the UDP and TCP receive threads.
     private val replay = object : LinkedHashMap<Long, ReplayWindow>() {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Long, ReplayWindow>?) = size > 64
     }
@@ -51,6 +54,7 @@ class Radio(private val listener: Listener) {
     fun start(network: Network?): Boolean {
         refreshAddresses()
         val ok = transport.start(network)
+        signaling.start(network)
         startedAt = now()
         executor.scheduleWithFixedDelay(::tick, 0, HELLO_INTERVAL_MS, TimeUnit.MILLISECONDS)
         return ok
@@ -58,6 +62,7 @@ class Radio(private val listener: Listener) {
 
     fun rebind(network: Network?) = post {
         transport.rebind(network)
+        signaling.rebind(network)
         refreshAddresses()
         sendHello()
     }
@@ -67,6 +72,7 @@ class Radio(private val listener: Listener) {
         executor.shutdown()
         runCatching { executor.awaitTermination(500, TimeUnit.MILLISECONDS) }
         transport.stop()
+        signaling.stop()
         peers.clear()
     }
 
@@ -81,6 +87,13 @@ class Radio(private val listener: Listener) {
         post(::sendHello)
     }
 
+    /** Tells the others this phone is in the call on this channel, and whether its camera is on. */
+    fun setFlags(value: Int) {
+        if (flags == value) return
+        flags = value
+        post(::sendHello)
+    }
+
     /** Addresses from a QR code: said hello to directly for a while, in case broadcasts don't arrive. */
     fun addHints(ips: List<String>) {
         val until = now() + HINT_MS
@@ -90,6 +103,16 @@ class Radio(private val listener: Listener) {
     }
 
     fun findPeer(id: Long): Peer? = peers.find(id)
+
+    fun peers(): List<Peer> = peers.all()
+
+    /** Call set-up for one phone on this channel. False if it isn't known (any more). */
+    fun sendSignal(target: Long, kind: Int, payload: String): Boolean {
+        val peer = peers.find(target) ?: return false
+        val bytes = encode(Message.Signal(target, kind, payload)) ?: return false
+        signaling.send(bytes, peer.address)
+        return true
+    }
 
     fun sendAudio(burst: Int, index: Int, ulaw: ByteArray) {
         val bytes = encode(Message.Audio(burst, index, Packets.CODEC_ULAW_16K, ulaw)) ?: return
@@ -137,7 +160,7 @@ class Radio(private val listener: Listener) {
 
     private fun helloPacket(): ByteArray? {
         val gossip = peers.addresses().filterIsInstance<Inet4Address>().take(Packets.MAX_GOSSIP)
-        return encode(Message.Hello(name, gossip))
+        return encode(Message.Hello(name, gossip, flags))
     }
 
     private fun encode(message: Message): ByteArray? {
@@ -168,27 +191,42 @@ class Radio(private val listener: Listener) {
                 Packets.isPrivate(header.room) -> seen(header.sender, header.room, null, from, now)
                 else -> {
                     val hello = Packets.decodeBody(header, bytes, length, null) as? Message.Hello ?: return
-                    seen(header.sender, header.room, hello.name, from, now)
+                    seen(header.sender, header.room, hello.name, from, now, hello.flags)
                     gossip(hello)
                 }
             }
             return
         }
         val message = Packets.decodeBody(header, bytes, length, current.key) ?: return
-        if (current.key != null && !replay.getOrPut(header.sender) { ReplayWindow() }.accept(header.seq)) return
+        if (current.key != null && !fresh(header)) return
         when (message) {
             is Message.Hello -> {
-                seen(header.sender, header.room, message.name, from, now)
+                seen(header.sender, header.room, message.name, from, now, message.flags)
                 gossip(message)
             }
             is Message.Audio -> if (message.codec == Packets.CODEC_ULAW_16K) listener.onAudio(header.sender, message.burst, message.index, message.data)
             is Message.End -> listener.onEnd(header.sender, message.burst)
             Message.Bye -> if (peers.remove(header.sender)) listener.onPeers(peers.all())
+            is Message.Signal -> Unit // Only accepted over TCP.
         }
     }
 
-    private fun seen(id: Long, room: Int, name: String?, from: InetAddress, now: Long) {
-        val change = peers.seen(id, room, name, from, now)
+    private fun receiveSignal(bytes: ByteArray) {
+        val header = Packets.readHeader(bytes, bytes.size) ?: return
+        if (header.type != Packets.SIGNAL || header.sender == id) return
+        val current = tuning
+        if (current.room == 0 || header.room != current.room) return
+        val message = Packets.decodeBody(header, bytes, bytes.size, current.key) as? Message.Signal ?: return
+        if (message.target != id || (current.key != null && !fresh(header))) return
+        listener.onSignal(header.sender, message.kind, message.payload)
+    }
+
+    private fun fresh(header: Header): Boolean = synchronized(replay) {
+        replay.getOrPut(header.sender) { ReplayWindow() }.accept(header.seq)
+    }
+
+    private fun seen(id: Long, room: Int, name: String?, from: InetAddress, now: Long, flags: Int = 0) {
+        val change = peers.seen(id, room, name, from, now, flags)
         if (change == PeerTable.Change.NEW) sendHelloTo(from)
         if (change != PeerTable.Change.SAME) listener.onPeers(peers.all())
     }

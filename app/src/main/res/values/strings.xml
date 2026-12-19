@@ -49,6 +49,24 @@
     <string name="beeps">Beeps</string>
     <string name="volume_keys">Volume keys talk</string>
 
+    <!-- Group call -->
+    <string name="call_title">Group call</string>
+    <string name="call_idle">Everyone talks at once, with video. Best close to the hotspot phone, for up to 6 people.</string>
+    <string name="call_in_progress">In the call: %1$s</string>
+    <string name="start_call">Start call</string>
+    <string name="join_call">Join call</string>
+    <string name="leave_call">Leave call</string>
+    <string name="call_waiting">Waiting for others on this channel to join…</string>
+    <string name="you">You</string>
+    <string name="connecting">Connecting…</string>
+    <string name="mute">Mute</string>
+    <string name="unmute">Unmute</string>
+    <string name="camera_off">Turn camera off</string>
+    <string name="camera_on">Turn camera on</string>
+    <string name="switch_camera">Switch camera</string>
+    <string name="speaker_off">Use earpiece</string>
+    <string name="speaker_on">Use loudspeaker</string>
+
     <!-- Dialogs -->
     <string name="invite_title">Invite others</string>
     <string name="invite_explain">On the other phone, open WalkieTalkie, tap Scan and point it at this code. It joins this channel.</string>
@@ -87,6 +105,10 @@
     <string name="error_hotspot">Couldn\'t start the hotspot. Turn Wi-Fi on and try again.</string>
     <string name="hotspot_permission">The hotspot needs the Nearby devices (or Location) permission.</string>
     <string name="hotspot_location">Turn on Location to start the hotspot. Android requires it; it isn\'t used for your location.</string>
+    <string name="call_full">The call is full: up to 6 people can be in it.</string>
+    <string name="error_call">Couldn\'t start the call on this phone.</string>
+    <string name="call_mic_permission">Calls need the microphone permission.</string>
+    <string name="call_no_camera">No camera permission: you are in the call with sound only.</string>
 
     <!-- Notification -->
     <string name="notification_channel">Radio</string>
@@ -97,4 +119,8 @@
         <item quantity="other">%d other people on this channel</item>
     </plurals>
     <string name="hotspot_on">Hotspot on</string>
+    <plurals name="notification_in_call">
+        <item quantity="one">In a call with %d other person</item>
+        <item quantity="other">In a call with %d other people</item>
+    </plurals>
 </resources>

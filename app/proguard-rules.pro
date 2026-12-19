@@ -9,3 +9,7 @@
     public static int wtf(...);
     public static int println(...);
 }
+
+# WebRTC's native code calls into its Java classes by name.
+-keep class org.webrtc.** { *; }
+-dontwarn org.webrtc.**

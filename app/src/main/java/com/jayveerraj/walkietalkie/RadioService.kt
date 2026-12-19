@@ -48,8 +48,8 @@ class RadioService : Service() {
         WalkieTalkie.start()
 
         scope.launch {
-            combine(WalkieTalkie.channel, WalkieTalkie.peers, WalkieTalkie.speaker, WalkieTalkie.hotspot) { channel, peers, speaker, hotspot ->
-                Status(channel, peers.count { it.room == channel.room }, speaker?.name, hotspot != null)
+            combine(WalkieTalkie.channel, WalkieTalkie.peers, WalkieTalkie.speaker, WalkieTalkie.hotspot, WalkieTalkie.call) { channel, peers, speaker, hotspot, call ->
+                Status(channel, peers.count { it.room == channel.room }, speaker?.name, hotspot != null, call.members.takeIf { call.active }?.count { it.connected })
             }.collectLatest { current ->
                 status = current
                 getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification(current))
@@ -128,6 +128,8 @@ class RadioService : Service() {
         val people: Int = 0,
         val speaker: String? = null,
         val hosting: Boolean = false,
+        /** Others connected in the call, when this phone is in one. */
+        val inCall: Int? = null,
     )
 
     private fun notification(status: Status): Notification {
@@ -148,6 +150,8 @@ class RadioService : Service() {
             else -> getString(R.string.channel_number, channel.number)
         }
         val text = when {
+            status.inCall == 0 -> getString(R.string.call_waiting)
+            status.inCall != null -> resources.getQuantityString(R.plurals.notification_in_call, status.inCall, status.inCall)
             status.speaker != null -> getString(R.string.is_talking, status.speaker)
             status.people == 0 -> getString(R.string.notification_alone)
             else -> resources.getQuantityString(R.plurals.people_here, status.people, status.people)

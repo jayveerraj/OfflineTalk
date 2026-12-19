@@ -36,10 +36,22 @@ class WalkieTalkieTest {
 
     @Test
     fun helloRoundTripsOnPublicChannel() {
-        val bytes = Packets.encode(3, 42L, 7, Message.Hello("Ravi", listOf(ip("192.168.43.5"))), null)
+        val bytes = Packets.encode(3, 42L, 7, Message.Hello("Ravi", listOf(ip("192.168.43.5")), Packets.FLAG_IN_CALL), null)
         val (header, message) = decode(bytes, null)
         assertEquals(Header(Packets.HELLO, 3, 42L, 7), header)
-        assertEquals(Message.Hello("Ravi", listOf(ip("192.168.43.5"))), message)
+        assertEquals(Message.Hello("Ravi", listOf(ip("192.168.43.5")), Packets.FLAG_IN_CALL), message)
+    }
+
+    @Test
+    fun largeCallSignalRoundTripsOnPrivateChannel() {
+        // A session description with video is several kilobytes, more than one UDP packet.
+        val sdp = "v=0\r\n" + "a=candidate:1 1 udp 2122260223 192.168.43.1 40000 typ host\r\n".repeat(100)
+        val bytes = Packets.encode(key.room, 9L, 3, Message.Signal(-77L, Packets.SIGNAL_OFFER, sdp), key)
+        assertTrue(bytes.size > Packets.MAX_SIZE)
+        val (header, message) = decode(bytes, key)
+        assertEquals(Packets.SIGNAL, header.type)
+        assertEquals(Message.Signal(-77L, Packets.SIGNAL_OFFER, sdp), message)
+        assertNull(decode(bytes, otherKey).second)
     }
 
     @Test
@@ -208,6 +220,9 @@ class WalkieTalkieTest {
         assertEquals(PeerTable.Change.NEW, table.seen(1, 3, "A", ip("10.0.0.2"), now = 0))
         assertEquals(PeerTable.Change.SAME, table.seen(1, 3, "A", ip("10.0.0.2"), now = 500))
         assertEquals(PeerTable.Change.CHANGED, table.seen(1, 4, "A", ip("10.0.0.2"), now = 600))
+        // Joining a call is a change too, so the call and the screen update.
+        assertEquals(PeerTable.Change.CHANGED, table.seen(1, 4, "A", ip("10.0.0.2"), now = 650, flags = Packets.FLAG_IN_CALL))
+        assertTrue(table.find(1)!!.inCall)
         table.seen(2, 4, "B", ip("10.0.0.3"), now = 1200)
         assertEquals(setOf<InetAddress>(ip("10.0.0.2"), ip("10.0.0.3")), table.addresses(4))
         assertTrue(table.expire(now = 1700))

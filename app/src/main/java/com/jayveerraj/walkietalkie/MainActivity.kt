@@ -58,6 +58,17 @@ class MainActivity : ComponentActivity() {
         WalkieTalkie.join(code)
     }
 
+    private val callPermissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
+        if (missing(arrayOf(Manifest.permission.RECORD_AUDIO))) {
+            message(R.string.call_mic_permission)
+            return@registerForActivityResult
+        }
+        if (results[Manifest.permission.RECORD_AUDIO] == true) RadioService.microphoneGranted(this)
+        val camera = !missing(arrayOf(Manifest.permission.CAMERA))
+        if (!camera) message(R.string.call_no_camera)
+        WalkieTalkie.joinCall(video = camera)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
@@ -72,6 +83,7 @@ class MainActivity : ComponentActivity() {
                     onRelease = WalkieTalkie::pttUp,
                     onScanQr = ::scanQr,
                     onStartHotspot = ::startHotspot,
+                    onJoinCall = ::joinCall,
                     onTurnOn = { RadioService.start(this) },
                     onTurnOff = {
                         RadioService.turnOff(this)
@@ -85,12 +97,14 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         RadioService.start(this)
+        WalkieTalkie.setVisible(true)
         WalkieTalkie.recheckNetwork()
     }
 
     override fun onStop() {
         // Talking only works with the app open; a held button must not keep sending.
         WalkieTalkie.pttUp()
+        WalkieTalkie.setVisible(false)
         super.onStop()
     }
 
@@ -107,10 +121,15 @@ class MainActivity : ComponentActivity() {
         return true
     }
 
-    private fun isTalkKey(keyCode: Int) = when (keyCode) {
+    private fun isTalkKey(keyCode: Int) = !WalkieTalkie.call.value.active && when (keyCode) {
         KeyEvent.KEYCODE_HEADSETHOOK -> true
         KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_DOWN -> WalkieTalkie.settings.value.volumeKeys
         else -> false
+    }
+
+    private fun joinCall() {
+        val wanted = arrayOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.CAMERA)
+        if (missing(wanted)) callPermissions.launch(wanted) else WalkieTalkie.joinCall(video = true)
     }
 
     private fun talk() {

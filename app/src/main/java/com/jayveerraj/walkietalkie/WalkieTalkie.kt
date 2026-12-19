@@ -17,6 +17,8 @@ import com.jayveerraj.walkietalkie.audio.MuLaw
 import com.jayveerraj.walkietalkie.audio.Player
 import com.jayveerraj.walkietalkie.audio.Recorder
 import com.jayveerraj.walkietalkie.audio.Voice
+import com.jayveerraj.walkietalkie.call.CallManager
+import com.jayveerraj.walkietalkie.call.CallState
 import com.jayveerraj.walkietalkie.net.ChannelKey
 import com.jayveerraj.walkietalkie.net.LocalNetwork
 import com.jayveerraj.walkietalkie.net.Peer
@@ -31,6 +33,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import org.webrtc.EglBase
 
 data class Settings(val name: String, val beeps: Boolean, val volumeKeys: Boolean)
 
@@ -67,10 +70,16 @@ object WalkieTalkie {
     val hotspot = MutableStateFlow<WifiCredentials?>(null)
     /** The Wi-Fi being joined from a QR code. */
     val joining = MutableStateFlow<String?>(null)
+    val call = MutableStateFlow(CallState())
     val messages = MutableSharedFlow<String>(extraBufferCapacity = 8)
+
+    /** Shared by the call's video and the screen that shows it. Null if the phone's graphics can't do it. */
+    val eglBase: EglBase? by lazy { runCatching { EglBase.create() }.getOrNull() }
 
     @Volatile private var radio: Radio? = null
     @Volatile private var player: Player? = null
+    @Volatile private var callManager: CallManager? = null
+    @Volatile private var visible = false
     private var recorder: Recorder? = null
     private var tones: ToneGenerator? = null
     private var burst = 0
@@ -114,6 +123,7 @@ object WalkieTalkie {
         tune()
         watchNetwork()
         boundNetwork = chooseNetwork()
+        bindProcess(boundNetwork)
         if (!newRadio.start(boundNetwork)) message(R.string.error_start)
         running.value = true
         scope.launch { updateNet() }
@@ -122,6 +132,7 @@ object WalkieTalkie {
     @Synchronized
     fun stop() {
         pttUp()
+        leaveCall()
         radio?.stop()
         radio = null
         player?.stop()
@@ -137,6 +148,7 @@ object WalkieTalkie {
         joinedNetwork = null
         joining.value = null
         boundNetwork = null
+        bindProcess(null)
         peers.value = emptyList()
         speaker.value = null
         level.value = 0f
@@ -150,6 +162,8 @@ object WalkieTalkie {
     fun pttDown() {
         if (recorder != null) return
         val currentRadio = radio ?: return message(R.string.radio_is_off)
+        // In a call everyone talks freely; the talk button isn't used.
+        if (callManager != null) return
         if (!channel.value.ready) return message(R.string.channel_not_ready)
         speaker.value?.let { return message(R.string.wait_busy, it.name) }
         burst = (burst + 1) and 0xFFFF
@@ -206,6 +220,7 @@ object WalkieTalkie {
     private val radioListener = object : Radio.Listener {
         override fun onPeers(peers: List<Peer>) {
             this@WalkieTalkie.peers.value = peers.sortedBy { it.name?.lowercase() }
+            callManager?.peersChanged()
         }
 
         override fun onAudio(sender: Long, burst: Int, index: Int, ulaw: ByteArray) {
@@ -214,6 +229,10 @@ object WalkieTalkie {
 
         override fun onEnd(sender: Long, burst: Int) {
             player?.end(sender, burst)
+        }
+
+        override fun onSignal(sender: Long, kind: Int, payload: String) {
+            callManager?.onSignal(sender, kind, payload)
         }
     }
 
@@ -227,11 +246,73 @@ object WalkieTalkie {
         }
     }
 
+    // ---- Group call ----
+
+    /**
+     * Joins (or starts) the call on this channel. The caller has checked the microphone permission,
+     * and [video] says whether the camera may be used.
+     */
+    @Synchronized
+    fun joinCall(video: Boolean) {
+        if (callManager != null) return
+        val currentRadio = radio ?: return message(R.string.radio_is_off)
+        val state = channel.value
+        if (!state.ready) return message(R.string.channel_not_ready)
+        if (peers.value.count { it.room == state.room && it.inCall } >= CallManager.MAX_PEERS) return message(R.string.call_full)
+        pttUp()
+        // Walkie-talkie messages aren't played during a call.
+        player?.setMuted(true)
+        lateinit var manager: CallManager
+        manager = CallManager(
+            context = app,
+            radio = currentRadio,
+            room = state.room,
+            egl = eglBase,
+            wantVideo = video,
+            someone = app.getString(R.string.someone),
+            onState = { value -> if (callManager === manager) call.value = value },
+            onFailed = {
+                if (callManager === manager) {
+                    message(R.string.error_call)
+                    leaveCall()
+                }
+            },
+        )
+        callManager = manager
+        call.value = CallState(active = true)
+        manager.start()
+        manager.setForeground(visible)
+    }
+
+    @Synchronized
+    fun leaveCall() {
+        val manager = callManager ?: return
+        callManager = null
+        manager.stop()
+        call.value = CallState()
+        player?.setMuted(false)
+    }
+
+    fun toggleMic() = callManager?.toggleMic()
+
+    fun toggleCamera() = callManager?.toggleCamera()
+
+    fun switchCamera() = callManager?.switchCamera()
+
+    fun toggleSpeaker() = callManager?.toggleSpeaker()
+
+    /** The app's screen is shown or hidden: the camera is only used while it is shown. */
+    fun setVisible(value: Boolean) {
+        visible = value
+        callManager?.setForeground(value)
+    }
+
     // ---- Channels ----
 
     @Synchronized
     fun setChannel(number: Int) {
         pttUp()
+        leaveCall()
         val value = number.coerceIn(1, JoinCode.CHANNELS)
         prefs().edit { putInt(KEY_CHANNEL, value).remove(KEY_PRIVATE) }
         channel.value = ChannelState(value, null, value)
@@ -244,6 +325,7 @@ object WalkieTalkie {
         val code = ChannelKey.normalize(input)
         if (code.length < ChannelKey.MIN_LENGTH) return false
         pttUp()
+        leaveCall()
         prefs().edit { putString(KEY_PRIVATE, code) }
         channel.value = ChannelState(channel.value.number, code, 0)
         tune()
@@ -444,11 +526,20 @@ object WalkieTalkie {
                 val current = radio
                 if (current != null && chosen != boundNetwork) {
                     boundNetwork = chosen
+                    bindProcess(chosen)
                     current.rebind(chosen)
                 }
             }
             updateNet()
         }
+    }
+
+    /**
+     * Ties everything the app opens to the chosen Wi-Fi, including the call's own connections,
+     * which Android would otherwise send through mobile data when the Wi-Fi has no internet.
+     */
+    private fun bindProcess(network: AndroidNetwork?) {
+        runCatching { connectivity().bindProcessToNetwork(network) }
     }
 
     /**

@@ -8,8 +8,11 @@ import java.nio.ByteBuffer
 data class Header(val type: Int, val room: Int, val sender: Long, val seq: Int)
 
 sealed interface Message {
-    /** "I'm here": sent every few seconds, with the addresses of the other phones this one knows. */
-    data class Hello(val name: String, val peers: List<Inet4Address>) : Message
+    /**
+     * "I'm here": sent every few seconds, with the addresses of the other phones this one knows.
+     * [flags]: [Packets.FLAG_IN_CALL], [Packets.FLAG_VIDEO].
+     */
+    data class Hello(val name: String, val peers: List<Inet4Address>, val flags: Int = 0) : Message
 
     /** [index] counts the frames of one transmission ([burst]), so the receiver can put them in order. */
     class Audio(val burst: Int, val index: Int, val codec: Int, val data: ByteArray) : Message
@@ -19,10 +22,13 @@ sealed interface Message {
 
     /** The radio was turned off. */
     data object Bye : Message
+
+    /** Setting up a call with [target]: an offer or answer (a WebRTC session description), or hanging up. Sent over TCP, as it is large. */
+    data class Signal(val target: Long, val kind: Int, val payload: String) : Message
 }
 
 /**
- * The UDP packet format. All numbers are big-endian.
+ * The packet format, for UDP (and TCP for setting up calls). All numbers are big-endian.
  *
  * Header (20 bytes): "WT", version, type, room (4), sender (8), sequence number (4).
  * Room 1 to 16 are the public channels; private channels have bit 30 set and a room derived from
@@ -37,6 +43,12 @@ object Packets {
     const val AUDIO = 2
     const val END = 3
     const val BYE = 4
+    const val SIGNAL = 5
+    const val SIGNAL_OFFER = 1
+    const val SIGNAL_ANSWER = 2
+    const val SIGNAL_HANGUP = 3
+    const val FLAG_IN_CALL = 1
+    const val FLAG_VIDEO = 2
     const val CODEC_ULAW_16K = 1
     const val MAX_NAME_BYTES = 60
     const val MAX_GOSSIP = 16
@@ -63,7 +75,7 @@ object Packets {
         if (length < HEADER_SIZE || bytes[0] != MAGIC_0 || bytes[1] != MAGIC_1 || bytes[2] != VERSION.toByte()) return null
         val buffer = ByteBuffer.wrap(bytes, 3, HEADER_SIZE - 3)
         val type = buffer.get().toInt()
-        if (type !in HELLO..BYE) return null
+        if (type !in HELLO..SIGNAL) return null
         val room = buffer.getInt()
         if (room == 0) return null
         return Header(type, room, buffer.getLong(), buffer.getInt())
@@ -86,6 +98,7 @@ object Packets {
         is Message.Audio -> AUDIO
         is Message.End -> END
         Message.Bye -> BYE
+        is Message.Signal -> SIGNAL
     }
 
     private fun body(message: Message): ByteArray = when (message) {
@@ -93,7 +106,7 @@ object Packets {
             val name = truncateUtf8(message.name, MAX_NAME_BYTES)
             val peers = message.peers.take(MAX_GOSSIP)
             ByteBuffer.allocate(3 + name.size + 4 * peers.size)
-                .put(0) // Flags, for later versions.
+                .put(message.flags.toByte())
                 .put(name.size.toByte()).put(name)
                 .put(peers.size.toByte())
                 .apply { peers.forEach { put(it.address) } }
@@ -105,17 +118,21 @@ object Packets {
             .array()
         is Message.End -> ByteBuffer.allocate(2).putShort(message.burst.toShort()).array()
         Message.Bye -> ByteArray(0)
+        is Message.Signal -> {
+            val payload = message.payload.toByteArray(Charsets.UTF_8)
+            ByteBuffer.allocate(9 + payload.size).putLong(message.target).put(message.kind.toByte()).put(payload).array()
+        }
     }
 
     private fun parse(type: Int, buffer: ByteBuffer): Message? = when (type) {
         HELLO -> {
-            buffer.get()
+            val flags = buffer.get().toInt() and 0xFF
             val name = ByteArray(buffer.get().toInt() and 0xFF).also { buffer.get(it) }
             val count = buffer.get().toInt() and 0xFF
             val peers = (0 until count.coerceAtMost(MAX_GOSSIP)).map {
                 InetAddress.getByAddress(ByteArray(4).also { ip -> buffer.get(ip) }) as Inet4Address
             }
-            Message.Hello(String(name, Charsets.UTF_8), peers)
+            Message.Hello(String(name, Charsets.UTF_8), peers, flags)
         }
         AUDIO -> {
             val burst = buffer.getShort().toInt() and 0xFFFF
@@ -125,6 +142,11 @@ object Packets {
         }
         END -> Message.End(buffer.getShort().toInt() and 0xFFFF)
         BYE -> Message.Bye
+        SIGNAL -> {
+            val target = buffer.getLong()
+            val kind = buffer.get().toInt() and 0xFF
+            Message.Signal(target, kind, String(ByteArray(buffer.remaining()).also { buffer.get(it) }, Charsets.UTF_8))
+        }
         else -> null
     }
 

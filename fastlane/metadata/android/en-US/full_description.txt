@@ -9,10 +9,11 @@ A push-to-talk walkie-talkie that works without mobile network, internet or SIM 
 <li>See who is on your channel and who is talking. Roger beep at the end of each message.</li>
 <li>Keeps listening with the screen off. The notification shows who is talking and has <b>Turn off</b>.</li>
 <li>A wired headset's button, and optionally the volume keys, work as the talk button.</li>
+<li><b>Group call</b> with video for up to 6 people on the channel, best close to the hotspot phone.</li>
 </ul>
 
 <b>Range</b>
 Each phone must be within Wi-Fi range of the hotspot phone: about 30 to 100 m in the open, less through walls. Keep the hotspot phone in the middle of the group.
 
 <b>Privacy</b>
-No ads, no analytics, no tracking. The app never contacts any server; it only talks to phones on the same local network. The microphone is only on while the talk button is held.
+No ads, no analytics, no tracking. The app never contacts any server; it only talks to phones on the same local network. The microphone is only on while the talk button is held or during a call.

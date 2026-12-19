@@ -1,6 +1,8 @@
 package com.jayveerraj.walkietalkie.ui
 
+import android.app.Activity
 import android.graphics.Bitmap
+import android.media.AudioManager
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
@@ -40,6 +42,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MoreVert
@@ -86,6 +89,7 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
@@ -113,6 +117,7 @@ import com.jayveerraj.walkietalkie.R
 import com.jayveerraj.walkietalkie.Speaker
 import com.jayveerraj.walkietalkie.WalkieTalkie
 import com.jayveerraj.walkietalkie.WifiCredentials
+import com.jayveerraj.walkietalkie.call.CallManager
 import com.jayveerraj.walkietalkie.net.ChannelKey
 import com.jayveerraj.walkietalkie.net.Peer
 
@@ -123,9 +128,24 @@ fun WalkieTalkieApp(
     onRelease: () -> Unit,
     onScanQr: () -> Unit,
     onStartHotspot: () -> Unit,
+    onJoinCall: () -> Unit,
     onTurnOn: () -> Unit,
     onTurnOff: () -> Unit,
 ) {
+    val call by WalkieTalkie.call.collectAsStateWithLifecycle()
+    val activity = LocalContext.current as? Activity
+    // During a call the volume keys change the call's volume.
+    LaunchedEffect(call.active) {
+        activity?.volumeControlStream = if (call.active) AudioManager.STREAM_VOICE_CALL else AudioManager.STREAM_MUSIC
+    }
+    if (call.active) {
+        val channelNow by WalkieTalkie.channel.collectAsStateWithLifecycle()
+        CallScreen(
+            call,
+            title = if (channelNow.isPrivate) stringResource(R.string.private_channel) else stringResource(R.string.channel_number, channelNow.number),
+        )
+        return
+    }
     val running by WalkieTalkie.running.collectAsStateWithLifecycle()
     val settings by WalkieTalkie.settings.collectAsStateWithLifecycle()
     val channel by WalkieTalkie.channel.collectAsStateWithLifecycle()
@@ -231,6 +251,14 @@ fun WalkieTalkieApp(
                     onLeave = WalkieTalkie::leavePrivate,
                 )
             }
+            item(key = "call") {
+                val inCall = here.filter { it.inCall }
+                CallCard(
+                    names = inCall.map { it.name?.takeIf(String::isNotBlank) ?: stringResource(R.string.someone) },
+                    enabled = channel.ready && inCall.size < CallManager.MAX_PEERS,
+                    onJoin = onJoinCall,
+                )
+            }
             item(key = "people-title") {
                 Text(
                     stringResource(R.string.on_this_channel),
@@ -276,6 +304,32 @@ fun WalkieTalkieApp(
 }
 
 private fun Peer.isPrivateRoom() = room !in 1..JoinCode.CHANNELS
+
+@Composable
+private fun CallCard(names: List<String>, enabled: Boolean, onJoin: () -> Unit) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconBadge(painterResource(R.drawable.ic_videocam), MaterialTheme.colorScheme.secondary, MaterialTheme.colorScheme.onSecondary)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.call_title), style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        if (names.isEmpty()) stringResource(R.string.call_idle) else stringResource(R.string.call_in_progress, names.joinToString(", ")),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            FilledTonalButton(onClick = onJoin, enabled = enabled, modifier = Modifier.align(Alignment.End)) {
+                Icon(Icons.Default.Call, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(if (names.isEmpty()) R.string.start_call else R.string.join_call))
+            }
+        }
+    }
+}
 
 @Composable
 private fun RadioOff(onTurnOn: () -> Unit, modifier: Modifier = Modifier) {
