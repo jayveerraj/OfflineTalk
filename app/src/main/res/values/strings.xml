@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">WalkieTalkie</string>
+
+    <!-- Main screen -->
+    <string name="this_phone">This phone</string>
+    <string name="change_name">Change name</string>
+    <string name="change_name_explain">Others see this name while you talk.</string>
+    <string name="status_offline">Not connected</string>
+    <string name="status_wifi">Wi-Fi · %1$s</string>
+    <string name="status_hotspot">Hosting a hotspot · %1$s</string>
+    <string name="offline_hint">No Wi-Fi here? Tap Hotspot on one phone and let the others scan its QR code. No internet or SIM card is needed.</string>
+    <string name="hotspot_hint">Keep this phone in the middle of the group: everyone must be in its Wi-Fi range, about 30 to 100 m in the open.</string>
+    <string name="vpn_warning">A VPN is on and may block other phones. Exclude WalkieTalkie in the VPN app.</string>
+    <string name="joining_wifi">Joining %1$s…</string>
+    <string name="hotspot">Hotspot</string>
+    <string name="stop_hotspot">Stop</string>
+    <string name="scan">Scan</string>
+    <string name="invite">Invite</string>
+
+    <string name="channel">Channel</string>
+    <string name="channel_number">Channel %1$d</string>
+    <string name="previous_channel">Previous channel</string>
+    <string name="next_channel">Next channel</string>
+    <string name="private_channel">Private channel</string>
+    <string name="make_private">Private</string>
+    <string name="private_setting_up">Setting up…</string>
+    <string name="private_code">Code %1$s</string>
+    <string name="leave">Leave</string>
+
+    <string name="on_this_channel">On this channel</string>
+    <string name="nobody_here">No one else here yet. The others need WalkieTalkie open on the same Wi-Fi or hotspot, on channel %1$d.</string>
+    <string name="nobody_here_private">No one else here yet. The others need the same code, on the same Wi-Fi or hotspot.</string>
+    <plurals name="elsewhere">
+        <item quantity="one">%d more on another channel</item>
+        <item quantity="other">%d more on other channels</item>
+    </plurals>
+    <string name="talking_now">Talking</string>
+
+    <string name="hold_to_talk">Hold to talk</string>
+    <string name="talking">Talking…</string>
+    <string name="is_talking">%1$s is talking</string>
+    <string name="radio_off_title">The radio is off</string>
+    <string name="radio_off_text">Turn it on to hear and talk to the others.</string>
+    <string name="turn_on">Turn on</string>
+    <string name="turn_off">Turn off</string>
+
+    <string name="more">More options</string>
+    <string name="beeps">Beeps</string>
+    <string name="volume_keys">Volume keys talk</string>
+
+    <!-- Dialogs -->
+    <string name="invite_title">Invite others</string>
+    <string name="invite_explain">On the other phone, open WalkieTalkie, tap Scan and point it at this code. It joins this channel.</string>
+    <string name="invite_explain_hotspot">On the other phone, open WalkieTalkie, tap Scan and point it at this code. It joins this hotspot and channel in one step.</string>
+    <string name="invite_manual">Or join the Wi-Fi \"%1$s\" with the password %2$s in Settings, then pick the same channel.</string>
+    <string name="invite_manual_open">Or join the Wi-Fi \"%1$s\" in Settings, then pick the same channel.</string>
+    <string name="invite_no_network">Not connected to Wi-Fi. Start a hotspot first, or join the same Wi-Fi as the others.</string>
+
+    <string name="private_explain">Only phones with the same code hear you, and everything is encrypted. Share the code by reading it out or with Invite.</string>
+    <string name="private_hint">Code: at least 6 letters or digits</string>
+    <string name="private_new">New code</string>
+    <string name="private_use">Use code</string>
+    <string name="private_too_short">Use at least 6 letters or digits.</string>
+
+    <string name="save">Save</string>
+    <string name="cancel">Cancel</string>
+    <string name="close">Close</string>
+    <string name="scan_prompt">Scan the QR code shown on the other phone</string>
+
+    <!-- Messages -->
+    <string name="someone">Someone</string>
+    <string name="radio_is_off">The radio is off.</string>
+    <string name="channel_not_ready">The private channel is still being set up.</string>
+    <string name="wait_busy">Wait: %1$s is talking.</string>
+    <string name="talk_timeout">Stopped after 2 minutes of talking, so others get a turn.</string>
+    <string name="mic_permission">Talking needs the microphone permission.</string>
+    <string name="error_microphone">The microphone isn\'t available. Another app may be using it.</string>
+    <string name="error_start">Couldn\'t start the radio. Close other walkie-talkie apps and try again.</string>
+    <string name="error_not_join_code">That\'s not a WalkieTalkie or Wi-Fi QR code.</string>
+    <string name="joined_channel">Switched to the channel from the QR code.</string>
+    <string name="joined_wifi">Connected to %1$s</string>
+    <string name="error_join_wifi">Couldn\'t join %1$s. Join it in the Wi-Fi settings, then scan again.</string>
+    <string name="wifi_permission">Joining Wi-Fi from a QR code needs the Nearby devices (or Location) permission.</string>
+    <string name="error_hotspot_version">The hotspot needs Android 8 or newer. Use the phone\'s normal hotspot instead.</string>
+    <string name="error_hotspot_tethering">The phone\'s normal hotspot is on. Turn it off first, or let the others join it.</string>
+    <string name="error_hotspot">Couldn\'t start the hotspot. Turn Wi-Fi on and try again.</string>
+    <string name="hotspot_permission">The hotspot needs the Nearby devices (or Location) permission.</string>
+    <string name="hotspot_location">Turn on Location to start the hotspot. Android requires it; it isn\'t used for your location.</string>
+
+    <!-- Notification -->
+    <string name="notification_channel">Radio</string>
+    <string name="notification_starting">Starting…</string>
+    <string name="notification_alone">Listening · no one else yet</string>
+    <plurals name="people_here">
+        <item quantity="one">%d other person on this channel</item>
+        <item quantity="other">%d other people on this channel</item>
+    </plurals>
+    <string name="hotspot_on">Hotspot on</string>
+</resources>

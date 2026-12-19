@@ -1,0 +1,18 @@
+A push-to-talk walkie-talkie that works without mobile network, internet or SIM card. Phones talk to each other directly over Wi-Fi: one phone starts a hotspot, the others scan its QR code, and everyone holds the big button to talk.
+
+<b>Features</b>
+<ul>
+<li><b>Hold to talk</b>, like a real walkie-talkie. Everyone else on the channel hears you through the loudspeaker or headphones.</li>
+<li><b>No internet needed</b>: tap <b>Hotspot</b> on one phone and let the others tap <b>Scan</b>. They join the hotspot and channel in one step. A shared Wi-Fi or a phone's normal hotspot works too.</li>
+<li><b>16 channels</b>, showing how many people are on each one.</li>
+<li><b>Private channels</b> with a code: only phones with the same code hear you, and everything is encrypted.</li>
+<li>See who is on your channel and who is talking. Roger beep at the end of each message.</li>
+<li>Keeps listening with the screen off. The notification shows who is talking and has <b>Turn off</b>.</li>
+<li>A wired headset's button, and optionally the volume keys, work as the talk button.</li>
+</ul>
+
+<b>Range</b>
+Each phone must be within Wi-Fi range of the hotspot phone: about 30 to 100 m in the open, less through walls. Keep the hotspot phone in the middle of the group.
+
+<b>Privacy</b>
+No ads, no analytics, no tracking. The app never contacts any server; it only talks to phones on the same local network. The microphone is only on while the talk button is held.

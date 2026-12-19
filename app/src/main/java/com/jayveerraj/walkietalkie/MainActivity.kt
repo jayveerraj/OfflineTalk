@@ -1,0 +1,175 @@
+package com.jayveerraj.walkietalkie
+
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.location.LocationManager
+import android.media.AudioManager
+import android.os.Build
+import android.os.Bundle
+import android.provider.Settings
+import android.view.KeyEvent
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
+import androidx.core.content.ContextCompat
+import androidx.core.location.LocationManagerCompat
+import com.journeyapps.barcodescanner.ScanContract
+import com.journeyapps.barcodescanner.ScanOptions
+import com.jayveerraj.walkietalkie.ui.WalkieTalkieApp
+import com.jayveerraj.walkietalkie.ui.WalkieTalkieTheme
+
+class MainActivity : ComponentActivity() {
+    private var pendingJoin: JoinCode? = null
+
+    private val scanner = registerForActivityResult(ScanContract()) { result ->
+        val text = result.contents ?: return@registerForActivityResult
+        val code = JoinCode.parse(text)
+        when {
+            code == null -> message(R.string.error_not_join_code)
+            code.wifi != null && WalkieTalkie.hotspot.value == null && missing(joinPermissions()) -> {
+                pendingJoin = code
+                joinPermissionRequest.launch(joinPermissions())
+            }
+            else -> WalkieTalkie.join(code)
+        }
+    }
+
+    private val startPermissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
+        if (results[Manifest.permission.RECORD_AUDIO] == true) RadioService.microphoneGranted(this)
+    }
+
+    private val microphonePermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) RadioService.microphoneGranted(this) else message(R.string.mic_permission)
+    }
+
+    private val hotspotPermissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
+        if (results.values.all { it }) startHotspot() else message(R.string.hotspot_permission)
+    }
+
+    private val joinPermissionRequest = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
+        val code = pendingJoin ?: return@registerForActivityResult
+        pendingJoin = null
+        if (!results.values.all { it }) message(R.string.wifi_permission)
+        // Some phones join without it, so it is tried either way.
+        WalkieTalkie.join(code)
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
+        super.onCreate(savedInstanceState)
+        WalkieTalkie.init(this)
+        // The volume keys change the volume of what is heard.
+        volumeControlStream = AudioManager.STREAM_MUSIC
+        if (savedInstanceState == null) requestStartPermissions()
+        setContent {
+            WalkieTalkieTheme {
+                WalkieTalkieApp(
+                    onTalk = ::talk,
+                    onRelease = WalkieTalkie::pttUp,
+                    onScanQr = ::scanQr,
+                    onStartHotspot = ::startHotspot,
+                    onTurnOn = { RadioService.start(this) },
+                    onTurnOff = {
+                        RadioService.turnOff(this)
+                        finish()
+                    },
+                )
+            }
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        RadioService.start(this)
+        WalkieTalkie.recheckNetwork()
+    }
+
+    override fun onStop() {
+        // Talking only works with the app open; a held button must not keep sending.
+        WalkieTalkie.pttUp()
+        super.onStop()
+    }
+
+    /** A wired headset's button, and the volume keys when chosen in the menu, work as the talk button. */
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if (!isTalkKey(keyCode)) return super.onKeyDown(keyCode, event)
+        if (event.repeatCount == 0) talk()
+        return true
+    }
+
+    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
+        if (!isTalkKey(keyCode)) return super.onKeyUp(keyCode, event)
+        WalkieTalkie.pttUp()
+        return true
+    }
+
+    private fun isTalkKey(keyCode: Int) = when (keyCode) {
+        KeyEvent.KEYCODE_HEADSETHOOK -> true
+        KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_DOWN -> WalkieTalkie.settings.value.volumeKeys
+        else -> false
+    }
+
+    private fun talk() {
+        if (missing(arrayOf(Manifest.permission.RECORD_AUDIO))) {
+            microphonePermission.launch(Manifest.permission.RECORD_AUDIO)
+            return
+        }
+        WalkieTalkie.pttDown()
+    }
+
+    private fun requestStartPermissions() {
+        val wanted = buildList {
+            add(Manifest.permission.RECORD_AUDIO)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) add(Manifest.permission.POST_NOTIFICATIONS)
+        }.toTypedArray()
+        if (missing(wanted)) startPermissions.launch(wanted)
+    }
+
+    private fun startHotspot() {
+        val needed = wifiPermissions()
+        if (missing(needed)) {
+            hotspotPermissions.launch(needed)
+            return
+        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            val location = getSystemService(Context.LOCATION_SERVICE) as LocationManager
+            if (!LocationManagerCompat.isLocationEnabled(location)) {
+                message(R.string.hotspot_location)
+                runCatching { startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) }
+                return
+            }
+        }
+        WalkieTalkie.startHotspot()
+    }
+
+    private fun scanQr() {
+        scanner.launch(
+            ScanOptions()
+                .setDesiredBarcodeFormats(ScanOptions.QR_CODE)
+                .setPrompt(getString(R.string.scan_prompt))
+                .setBeepEnabled(false)
+                .setOrientationLocked(false),
+        )
+    }
+
+    private fun wifiPermissions(): Array<String> = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        arrayOf(Manifest.permission.NEARBY_WIFI_DEVICES)
+    } else {
+        arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+    }
+
+    /** Android 9 and older join a Wi-Fi without any permission. */
+    private fun joinPermissions(): Array<String> =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) wifiPermissions() else emptyArray()
+
+    private fun missing(permissions: Array<String>) =
+        permissions.any { ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED }
+
+    private fun message(@StringRes id: Int) {
+        WalkieTalkie.messages.tryEmit(getString(id))
+    }
+}

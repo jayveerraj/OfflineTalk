@@ -1,0 +1,22 @@
+version: 2
+updates:
+  - package-ecosystem: gradle
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      # Kotlin updates often need matching plugin and library versions, so they come on their own.
+      kotlin:
+        patterns: ["org.jetbrains.kotlin*"]
+      # Major versions come as separate pull requests, so one breaking update doesn't hold back the others.
+      gradle-dependencies:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      github-actions:
+        patterns: ["*"]
