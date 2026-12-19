@@ -1,6 +1,8 @@
 package com.jayveerraj.walkietalkie
 
 import android.Manifest
+import android.annotation.SuppressLint
+import android.bluetooth.BluetoothAdapter
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -19,11 +21,15 @@ import androidx.core.content.ContextCompat
 import androidx.core.location.LocationManagerCompat
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
+import com.jayveerraj.walkietalkie.ui.TAB_CHAT
 import com.jayveerraj.walkietalkie.ui.WalkieTalkieApp
 import com.jayveerraj.walkietalkie.ui.WalkieTalkieTheme
+import kotlinx.coroutines.flow.MutableStateFlow
 
 class MainActivity : ComponentActivity() {
     private var pendingJoin: JoinCode? = null
+    /** A tab the screen should switch to, for example from a chat notification. */
+    private val requestedTab = MutableStateFlow<Int?>(null)
 
     private val scanner = registerForActivityResult(ScanContract()) { result ->
         val text = result.contents ?: return@registerForActivityResult
@@ -39,11 +45,11 @@ class MainActivity : ComponentActivity() {
     }
 
     private val startPermissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
-        if (results[Manifest.permission.RECORD_AUDIO] == true) RadioService.microphoneGranted(this)
+        if (results.values.any { it }) RadioService.permissionsGranted(this)
     }
 
     private val microphonePermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) RadioService.microphoneGranted(this) else message(R.string.mic_permission)
+        if (granted) RadioService.permissionsGranted(this) else message(R.string.mic_permission)
     }
 
     private val hotspotPermissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
@@ -63,7 +69,7 @@ class MainActivity : ComponentActivity() {
             message(R.string.call_mic_permission)
             return@registerForActivityResult
         }
-        if (results[Manifest.permission.RECORD_AUDIO] == true) RadioService.microphoneGranted(this)
+        if (results[Manifest.permission.RECORD_AUDIO] == true) RadioService.permissionsGranted(this)
         val camera = !missing(arrayOf(Manifest.permission.CAMERA))
         if (!camera) message(R.string.call_no_camera)
         WalkieTalkie.joinCall(video = camera)
@@ -75,7 +81,10 @@ class MainActivity : ComponentActivity() {
         WalkieTalkie.init(this)
         // The volume keys change the volume of what is heard.
         volumeControlStream = AudioManager.STREAM_MUSIC
-        if (savedInstanceState == null) requestStartPermissions()
+        if (savedInstanceState == null) {
+            requestStartPermissions()
+            openRequested(intent)
+        }
         setContent {
             WalkieTalkieTheme {
                 WalkieTalkieApp(
@@ -89,9 +98,24 @@ class MainActivity : ComponentActivity() {
                         RadioService.turnOff(this)
                         finish()
                     },
+                    requestedTab = requestedTab,
+                    onAllowFinding = ::allowFinding,
+                    onEnableBluetooth = ::enableBluetooth,
+                    onEnableLocation = { runCatching { startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) } },
+                    onRecordVoice = ::recordVoice,
                 )
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        openRequested(intent)
+    }
+
+    /** A chat notification opens the chat. */
+    private fun openRequested(intent: Intent?) {
+        if (intent?.getBooleanExtra(EXTRA_CHAT, false) == true) requestedTab.value = TAB_CHAT
     }
 
     override fun onStart() {
@@ -141,11 +165,46 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun requestStartPermissions() {
-        val wanted = buildList {
-            add(Manifest.permission.RECORD_AUDIO)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) add(Manifest.permission.POST_NOTIFICATIONS)
-        }.toTypedArray()
+        val wanted = (listOf(Manifest.permission.RECORD_AUDIO) + notificationPermissions() + findingPermissions()).toTypedArray()
         if (missing(wanted)) startPermissions.launch(wanted)
+    }
+
+    private fun notificationPermissions() =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) listOf(Manifest.permission.POST_NOTIFICATIONS) else emptyList()
+
+    /** Position, Bluetooth relay and precise Wi-Fi distance. */
+    private fun findingPermissions() = buildList {
+        add(Manifest.permission.ACCESS_FINE_LOCATION)
+        add(Manifest.permission.ACCESS_COARSE_LOCATION)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            add(Manifest.permission.BLUETOOTH_SCAN)
+            add(Manifest.permission.BLUETOOTH_ADVERTISE)
+            add(Manifest.permission.BLUETOOTH_CONNECT)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) add(Manifest.permission.NEARBY_WIFI_DEVICES)
+    }
+
+    private fun allowFinding() {
+        val wanted = findingPermissions().toTypedArray()
+        if (missing(wanted)) startPermissions.launch(wanted) else RadioService.permissionsGranted(this)
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun enableBluetooth() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && missing(arrayOf(Manifest.permission.BLUETOOTH_CONNECT))) {
+            allowFinding()
+            return
+        }
+        runCatching { startActivity(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE)) }
+    }
+
+    /** Starts recording a voice message; false (after asking for the microphone) if it can't. */
+    private fun recordVoice(): Boolean {
+        if (missing(arrayOf(Manifest.permission.RECORD_AUDIO))) {
+            microphonePermission.launch(Manifest.permission.RECORD_AUDIO)
+            return false
+        }
+        return Group.voice.startRecording().also { if (!it) message(R.string.error_microphone) }
     }
 
     private fun startHotspot() {
@@ -190,5 +249,9 @@ class MainActivity : ComponentActivity() {
 
     private fun message(@StringRes id: Int) {
         WalkieTalkie.messages.tryEmit(getString(id))
+    }
+
+    companion object {
+        const val EXTRA_CHAT = "com.jayveerraj.walkietalkie.OPEN_CHAT"
     }
 }

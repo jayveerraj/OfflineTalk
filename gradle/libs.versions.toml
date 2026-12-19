@@ -12,6 +12,7 @@ kotlinx-coroutines = "1.9.0"
 zxing-core = "3.5.3"
 zxing-android-embedded = "4.3.0"
 webrtc = "150.7871.10"
+maplibre = "13.8.0"
 
 [libraries]
 compose-bom = { module = "androidx.compose:compose-bom", version.ref = "compose-bom" }
@@ -27,6 +28,7 @@ kotlin-test-junit = { module = "org.jetbrains.kotlin:kotlin-test-junit", version
 zxing-core = { module = "com.google.zxing:core", version.ref = "zxing-core" }
 zxing-android-embedded = { module = "com.journeyapps:zxing-android-embedded", version.ref = "zxing-android-embedded" }
 webrtc = { module = "io.github.webrtc-sdk:android", version.ref = "webrtc" }
+maplibre = { module = "org.maplibre.gl:android-sdk", version.ref = "maplibre" }
 
 [plugins]
 androidApplication = { id = "com.android.application", version.ref = "agp" }

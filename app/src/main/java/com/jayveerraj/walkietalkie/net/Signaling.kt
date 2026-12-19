@@ -12,7 +12,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
 
 /**
- * Carries call set-up messages, which are too large for one UDP packet: one short TCP connection
+ * Carries call set-up and chat messages, which are too large for one UDP packet: one short TCP connection
  * per message, on the same port number as the radio. Messages are packets in the usual format.
  */
 class Signaling(private val port: Int, private val onMessage: (ByteArray) -> Unit) {
@@ -116,6 +116,6 @@ class Signaling(private val port: Int, private val onMessage: (ByteArray) -> Uni
     private companion object {
         const val TIMEOUT_MS = 3000
         const val BACKLOG = 16
-        const val MAX_MESSAGE = 256 * 1024
+        const val MAX_MESSAGE = 4 * 1024 * 1024
     }
 }

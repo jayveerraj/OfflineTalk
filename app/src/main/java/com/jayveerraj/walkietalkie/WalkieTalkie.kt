@@ -21,6 +21,7 @@ import com.jayveerraj.walkietalkie.call.CallManager
 import com.jayveerraj.walkietalkie.call.CallState
 import com.jayveerraj.walkietalkie.net.ChannelKey
 import com.jayveerraj.walkietalkie.net.LocalNetwork
+import com.jayveerraj.walkietalkie.net.Message
 import com.jayveerraj.walkietalkie.net.Peer
 import com.jayveerraj.walkietalkie.net.Radio
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -99,6 +100,7 @@ object WalkieTalkie {
     fun init(context: Context) {
         if (::app.isInitialized) return
         app = context.applicationContext
+        Group.init(app)
         val prefs = prefs()
         settings.value = Settings(
             name = prefs.getString(KEY_NAME, null) ?: defaultName(),
@@ -120,10 +122,10 @@ object WalkieTalkie {
         player = Player(app.getSystemService(Context.AUDIO_SERVICE) as AudioManager, { settings.value.beeps }, playerListener)
             .also { it.start() }
         newRadio.rename(settings.value.name)
+        Group.start(newRadio)
         tune()
         watchNetwork()
         boundNetwork = chooseNetwork()
-        bindProcess(boundNetwork)
         if (!newRadio.start(boundNetwork)) message(R.string.error_start)
         running.value = true
         scope.launch { updateNet() }
@@ -133,6 +135,7 @@ object WalkieTalkie {
     fun stop() {
         pttUp()
         leaveCall()
+        Group.stop()
         radio?.stop()
         radio = null
         player?.stop()
@@ -221,6 +224,7 @@ object WalkieTalkie {
         override fun onPeers(peers: List<Peer>) {
             this@WalkieTalkie.peers.value = peers.sortedBy { it.name?.lowercase() }
             callManager?.peersChanged()
+            Group.onPeers(peers)
         }
 
         override fun onAudio(sender: Long, burst: Int, index: Int, ulaw: ByteArray) {
@@ -229,6 +233,18 @@ object WalkieTalkie {
 
         override fun onEnd(sender: Long, burst: Int) {
             player?.end(sender, burst)
+        }
+
+        override fun onRing(sender: Long, target: Long) {
+            if (target == Group.person) Group.onRing(sender)
+        }
+
+        override fun onChat(sender: Long, message: Message.Chat) {
+            Group.chat.onChat(message.entries)
+        }
+
+        override fun onHave(sender: Long, ids: LongArray) {
+            Group.chat.onHave(sender, ids)
         }
 
         override fun onSignal(sender: Long, kind: Int, payload: String) {
@@ -279,6 +295,7 @@ object WalkieTalkie {
             },
         )
         callManager = manager
+        bindProcess(boundNetwork)
         call.value = CallState(active = true)
         manager.start()
         manager.setForeground(visible)
@@ -289,6 +306,7 @@ object WalkieTalkie {
         val manager = callManager ?: return
         callManager = null
         manager.stop()
+        bindProcess(null)
         call.value = CallState()
         player?.setMuted(false)
     }
@@ -341,15 +359,18 @@ object WalkieTalkie {
         val code = state.privateCode
         if (code == null) {
             radio?.tune(state.number, null)
+            Group.tune(state.number, null)
             return
         }
         val cached = key?.takeIf { it.code == code }
         if (cached != null) {
             channel.value = state.copy(room = cached.room)
             radio?.tune(cached.room, cached)
+            Group.tune(cached.room, cached)
             return
         }
         radio?.tune(0, null)
+        Group.tune(0, null)
         scope.launch(Dispatchers.Default) {
             val derived = ChannelKey.derive(code)
             synchronized(this@WalkieTalkie) {
@@ -357,6 +378,7 @@ object WalkieTalkie {
                 if (channel.value.privateCode == code) {
                     channel.value = channel.value.copy(room = derived.room)
                     radio?.tune(derived.room, derived)
+                    Group.tune(derived.room, derived)
                 }
             }
         }
@@ -526,7 +548,7 @@ object WalkieTalkie {
                 val current = radio
                 if (current != null && chosen != boundNetwork) {
                     boundNetwork = chosen
-                    bindProcess(chosen)
+                    if (callManager != null) bindProcess(chosen)
                     current.rebind(chosen)
                 }
             }
@@ -535,8 +557,9 @@ object WalkieTalkie {
     }
 
     /**
-     * Ties everything the app opens to the chosen Wi-Fi, including the call's own connections,
-     * which Android would otherwise send through mobile data when the Wi-Fi has no internet.
+     * During a call, ties everything the app opens to the chosen Wi-Fi, including WebRTC's own
+     * connections, which Android would otherwise send through mobile data when the Wi-Fi has no
+     * internet. Not otherwise, so map downloads can still use mobile data.
      */
     private fun bindProcess(network: AndroidNetwork?) {
         runCatching { connectivity().bindProcessToNetwork(network) }
@@ -554,6 +577,9 @@ object WalkieTalkie {
         val active = runCatching { connectivity().activeNetwork }.getOrNull()
         return active?.takeIf { it in wifi } ?: wifi.lastOrNull()
     }
+
+    /** The Wi-Fi the radio is tied to, for other connections to the phones on it. */
+    fun network(): AndroidNetwork? = boundNetwork
 
     /** Called when the screen is shown, as the network may have changed meanwhile. */
     fun recheckNetwork() {

@@ -10,6 +10,8 @@ A push-to-talk walkie-talkie that works without mobile network, internet or SIM 
 <li>Keeps listening with the screen off. The notification shows who is talking and has <b>Turn off</b>.</li>
 <li>A wired headset's button, and optionally the volume keys, work as the talk button.</li>
 <li><b>Group call</b> with video for up to 6 people on the channel, best close to the hotspot phone.</li>
+<li><b>People finder</b> for crowds: everyone's GPS position with an arrow pointing the way, on an offline OpenStreetMap map, passed on over Bluetooth to people beyond the Wi-Fi, and <b>Ring</b> to make someone's phone ring and flash.</li>
+<li><b>Group chat</b> with text and voice messages, delivered later to people who were out of range.</li>
 </ul>
 
 <b>Range</b>

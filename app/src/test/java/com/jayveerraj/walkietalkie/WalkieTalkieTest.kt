@@ -2,14 +2,24 @@ package com.jayveerraj.walkietalkie
 
 import com.jayveerraj.walkietalkie.audio.JitterBuffer
 import com.jayveerraj.walkietalkie.audio.MuLaw
+import com.jayveerraj.walkietalkie.chat.ChatEntry
+import com.jayveerraj.walkietalkie.map.OfflineMaps
 import com.jayveerraj.walkietalkie.net.ChannelKey
+import com.jayveerraj.walkietalkie.net.ChatDigest
 import com.jayveerraj.walkietalkie.net.Header
 import com.jayveerraj.walkietalkie.net.LocalAddress
 import com.jayveerraj.walkietalkie.net.LocalNetwork
 import com.jayveerraj.walkietalkie.net.Message
 import com.jayveerraj.walkietalkie.net.Packets
+import com.jayveerraj.walkietalkie.net.Peer
 import com.jayveerraj.walkietalkie.net.PeerTable
+import com.jayveerraj.walkietalkie.net.Position
 import com.jayveerraj.walkietalkie.net.ReplayWindow
+import com.jayveerraj.walkietalkie.people.Fix
+import com.jayveerraj.walkietalkie.people.Geo
+import com.jayveerraj.walkietalkie.people.PeopleBook
+import com.jayveerraj.walkietalkie.people.Source
+import com.jayveerraj.walkietalkie.relay.RelayPacket
 import java.net.Inet4Address
 import java.net.InetAddress
 import javax.crypto.SecretKeyFactory
@@ -30,6 +40,97 @@ class WalkieTalkieTest {
     private fun decode(bytes: ByteArray, key: ChannelKey?): Pair<Header, Message?> {
         val header = Packets.readHeader(bytes, bytes.size)!!
         return header to Packets.decodeBody(header, bytes, bytes.size, key)
+    }
+
+    // ---- Finding each other and chat ----
+
+    @Test
+    fun helloCarriesPositionAndChatSummaryAndStaysReadableWithout() {
+        val hello = Message.Hello(
+            "Asha", emptyList(), Packets.FLAG_HAS_MAP, person = 123456L,
+            position = Position(23.0225051, 72.5713621, 8, 3), digest = ChatDigest(12, -99), battery = 64,
+        )
+        assertEquals(hello, decode(Packets.encode(key.room, 1L, 1, hello, key), key).second)
+        // A hello from an older version has none of the extras.
+        assertEquals(Message.Hello("Old", emptyList()), decode(Packets.encode(2, 1L, 1, Message.Hello("Old", emptyList()), null), null).second)
+    }
+
+    @Test
+    fun chatAndRingMessagesRoundTrip() {
+        val voice = ChatEntry(7L, 99L, "Ravi", 1_700_000_000_000L, ChatEntry.VOICE, "", ByteArray(30_000) { it.toByte() }, 4200)
+        val text = ChatEntry(8L, 98L, "Asha", 1_700_000_001_000L, ChatEntry.TEXT, "Meet at the Ferris wheel 🎡", null, 0)
+        val chat = decode(Packets.encode(key.room, 1L, 2, Message.Chat(listOf(voice, text)), key), key).second
+        assertIs<Message.Chat>(chat)
+        assertEquals(listOf(voice, text), chat.entries)
+        val have = decode(Packets.encode(5, 1L, 3, Message.Have(longArrayOf(7L, -8L)), null), null).second
+        assertIs<Message.Have>(have)
+        assertContentEquals(longArrayOf(7L, -8L), have.ids)
+        assertEquals(Message.Ring(555L), decode(Packets.encode(5, 1L, 4, Message.Ring(555L), null), null).second)
+    }
+
+    @Test
+    fun chatSummaryIgnoresOrder() {
+        assertEquals(ChatEntry.digest(listOf(1L, 2L, 3L)), ChatEntry.digest(listOf(3L, 1L, 2L)))
+        assertNotEquals(ChatEntry.digest(listOf(1L, 2L, 3L)), ChatEntry.digest(listOf(1L, 2L)))
+    }
+
+    @Test
+    fun relayPacketsFitAnAdvertisementAndCheckTheirCode() {
+        val location = RelayPacket.Location(424242, 60000, 0, 23.0225051, 72.5713621, 12)
+        val plain = RelayPacket.encode(location, 7, null)
+        val sealed = RelayPacket.encode(location, key.room, key)
+        assertTrue(plain.size <= 24 && sealed.size <= 24, "${plain.size} / ${sealed.size}")
+        assertEquals(location, RelayPacket.decode(plain, 7, null))
+        assertNull(RelayPacket.decode(plain, 8, null)) // Another channel.
+        assertEquals(location, RelayPacket.decode(sealed, key.room, key))
+        assertNull(RelayPacket.decode(sealed, key.room, otherKey))
+        // Passed on: one more hop, still valid, until the limit.
+        val relayed = RelayPacket.relayed(sealed)!!
+        assertEquals(location.copy(hops = 1), RelayPacket.decode(relayed, key.room, key))
+        assertNull(RelayPacket.relayed(RelayPacket.encode(location.copy(hops = RelayPacket.MAX_HOPS), 7, null)))
+        val ring = RelayPacket.Ring(1, 2, 0, 3)
+        assertEquals(ring, RelayPacket.decode(RelayPacket.encode(ring, key.room, key), key.room, key))
+    }
+
+    @Test
+    fun distancesAndDirections() {
+        assertEquals(111_195.0, Geo.distance(0.0, 0.0, 1.0, 0.0), 1.0)
+        assertEquals(90.0, Geo.bearing(0.0, 0.0, 0.0, 1.0), 0.01)
+        assertEquals("NE", Geo.compassPoint(40.0))
+        assertEquals("N", Geo.compassPoint(355.0))
+        assertEquals("850 m", Geo.formatDistance(850.4))
+        assertEquals("1.2 km", Geo.formatDistance(1234.0))
+        // 16-bit times survive wrapping around.
+        val now = 1_700_000_065_000L
+        for (millis in listOf(now - 3_600_000L, now - 1000L, now)) {
+            assertEquals(millis / 1000 * 1000, Geo.fromTime16(Geo.time16(millis), now))
+        }
+    }
+
+    @Test
+    fun peopleKeepTheNewestPositionFromWifiOrBluetooth() {
+        val book = PeopleBook()
+        val peer = Peer(1, 4, "Ravi", ip("10.0.0.2"), 0, person = 77, position = Position(10.0, 20.0, 5, 2))
+        book.fromWifi(listOf(peer), room = 4, me = 1, now = 100_000)
+        assertEquals(Fix(10.0, 20.0, 5, 98_000), book.find(77)!!.fix)
+        assertTrue(book.find(77)!!.inRange)
+        assertFalse(book.fromRelay(77, Fix(11.0, 21.0, 5, 90_000), hops = 1, now = 101_000)) // Older.
+        assertTrue(book.fromRelay(77, Fix(11.0, 21.0, 5, 120_000), hops = 2, now = 121_000))
+        book.fromWifi(emptyList(), room = 4, me = 1, now = 122_000)
+        val ravi = book.find(77)!!
+        assertEquals(Source.BLUETOOTH, ravi.source)
+        assertEquals(2, ravi.hops)
+        assertFalse(ravi.inRange)
+        assertEquals("Ravi", ravi.name)
+        // Another channel and this phone itself are left out.
+        book.fromWifi(listOf(peer.copy(room = 5, person = 78), peer.copy(person = 1)), room = 4, me = 1, now = 123_000)
+        assertEquals(listOf(77L), book.list(123_000).map { it.person })
+    }
+
+    @Test
+    fun mapTileCounts() {
+        assertEquals(1L, OfflineMaps.tiles(-85.0, -180.0, 85.0, 179.9, 0))
+        assertTrue(OfflineMaps.tiles(23.0, 72.5, 23.05, 72.6, 15) in 10L..100L)
     }
 
     // ---- Packets ----

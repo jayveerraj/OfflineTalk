@@ -62,7 +62,11 @@ class RadioService : Service() {
         when (intent?.action) {
             ACTION_TURN_OFF -> stopSelf()
             // The microphone permission was just granted: the service may now record in the background too.
-            ACTION_UPDATE_TYPE -> goForeground(notification(status))
+            ACTION_UPDATE_TYPE -> {
+                goForeground(notification(status))
+                Group.permissionsChanged()
+            }
+            ACTION_STOP_RING -> Group.stopRing()
         }
         return START_NOT_STICKY
     }
@@ -109,7 +113,9 @@ class RadioService : Service() {
     private fun goForeground(notification: Notification) {
         var type = 0
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) type = ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && hasMicrophone()) type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && granted(Manifest.permission.RECORD_AUDIO)) type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+        // Sharing the position with the screen off.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && granted(Manifest.permission.ACCESS_FINE_LOCATION)) type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
         try {
             ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, type)
         } catch (e: RuntimeException) {
@@ -120,8 +126,8 @@ class RadioService : Service() {
         }
     }
 
-    private fun hasMicrophone() =
-        ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+    private fun granted(permission: String) =
+        ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
 
     private data class Status(
         val channel: ChannelState? = null,
@@ -182,13 +188,15 @@ class RadioService : Service() {
         private const val NOTIFICATION_ID = 1
         private const val ACTION_TURN_OFF = "com.jayveerraj.walkietalkie.TURN_OFF"
         private const val ACTION_UPDATE_TYPE = "com.jayveerraj.walkietalkie.UPDATE_TYPE"
+        const val ACTION_STOP_RING = "com.jayveerraj.walkietalkie.STOP_RING"
         private const val WAKE_LOCK_MS = 12 * 60 * 60 * 1000L
 
         fun start(context: Context) {
             runCatching { ContextCompat.startForegroundService(context, Intent(context, RadioService::class.java)) }
         }
 
-        fun microphoneGranted(context: Context) {
+        /** Permissions were granted: the service may now record and share the position in the background too. */
+        fun permissionsGranted(context: Context) {
             if (!WalkieTalkie.running.value) return
             runCatching { context.startService(Intent(context, RadioService::class.java).setAction(ACTION_UPDATE_TYPE)) }
         }

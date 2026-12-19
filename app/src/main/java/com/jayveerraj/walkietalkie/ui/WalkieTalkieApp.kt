@@ -116,10 +116,26 @@ import com.jayveerraj.walkietalkie.NetStatus
 import com.jayveerraj.walkietalkie.R
 import com.jayveerraj.walkietalkie.Speaker
 import com.jayveerraj.walkietalkie.WalkieTalkie
+import com.jayveerraj.walkietalkie.Group
 import com.jayveerraj.walkietalkie.WifiCredentials
 import com.jayveerraj.walkietalkie.call.CallManager
 import com.jayveerraj.walkietalkie.net.ChannelKey
 import com.jayveerraj.walkietalkie.net.Peer
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
+import kotlinx.coroutines.flow.MutableStateFlow
+
+const val TAB_RADIO = 0
+const val TAB_PEOPLE = 1
+const val TAB_CHAT = 2
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -131,6 +147,11 @@ fun WalkieTalkieApp(
     onJoinCall: () -> Unit,
     onTurnOn: () -> Unit,
     onTurnOff: () -> Unit,
+    requestedTab: MutableStateFlow<Int?>,
+    onAllowFinding: () -> Unit,
+    onEnableBluetooth: () -> Unit,
+    onEnableLocation: () -> Unit,
+    onRecordVoice: () -> Boolean,
 ) {
     val call by WalkieTalkie.call.collectAsStateWithLifecycle()
     val activity = LocalContext.current as? Activity
@@ -165,6 +186,29 @@ fun WalkieTalkieApp(
 
     LaunchedEffect(Unit) { WalkieTalkie.messages.collect { snackbar.showSnackbar(it) } }
 
+    var tab by rememberSaveable { mutableIntStateOf(TAB_RADIO) }
+    val requested by requestedTab.collectAsStateWithLifecycle()
+    LaunchedEffect(requested) {
+        requested?.let {
+            tab = it
+            requestedTab.value = null
+        }
+    }
+    val sharing by Group.sharing.collectAsStateWithLifecycle()
+    val relayOn by Group.relayOn.collectAsStateWithLifecycle()
+    val unread by Group.chat.unread.collectAsStateWithLifecycle()
+    val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val onScreen = lifecycle.isAtLeast(Lifecycle.State.STARTED)
+    // The compass, fast Bluetooth scans and precise distance only run while the people screen is shown.
+    DisposableEffect(tab, onScreen) {
+        Group.setPeopleVisible(onScreen && tab == TAB_PEOPLE)
+        Group.setChatVisible(onScreen && tab == TAB_CHAT)
+        onDispose {
+            Group.setPeopleVisible(false)
+            Group.setChatVisible(false)
+        }
+    }
+
     val here = peers.filter { channel.ready && it.room == channel.room }
     val elsewhere = peers.size - here.size
 
@@ -193,6 +237,16 @@ fun WalkieTalkieApp(
                                 onClick = { WalkieTalkie.setVolumeKeys(!settings.volumeKeys) },
                             )
                             DropdownMenuItem(
+                                text = { Text(stringResource(R.string.share_location)) },
+                                trailingIcon = { Checkbox(checked = sharing, onCheckedChange = null) },
+                                onClick = { Group.setSharing(!sharing) },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.bluetooth_relay)) },
+                                trailingIcon = { Checkbox(checked = relayOn, onCheckedChange = null) },
+                                onClick = { Group.setRelay(!relayOn) },
+                            )
+                            DropdownMenuItem(
                                 text = { Text(stringResource(R.string.turn_off)) },
                                 onClick = { menuOpen = false; onTurnOff() },
                             )
@@ -202,15 +256,43 @@ fun WalkieTalkieApp(
             )
         },
         bottomBar = {
-            TalkPanel(
-                running = running,
-                ready = channel.ready,
-                transmitting = transmitting,
-                speaker = speaker,
-                level = level,
-                onTalk = onTalk,
-                onRelease = onRelease,
-            )
+            Column {
+                if (tab == TAB_RADIO) {
+                    TalkPanel(
+                        running = running,
+                        ready = channel.ready,
+                        transmitting = transmitting,
+                        speaker = speaker,
+                        level = level,
+                        onTalk = onTalk,
+                        onRelease = onRelease,
+                    )
+                }
+                NavigationBar {
+                    NavigationBarItem(
+                        selected = tab == TAB_RADIO,
+                        onClick = { tab = TAB_RADIO },
+                        icon = { Icon(painterResource(R.drawable.ic_stat_radio), contentDescription = null) },
+                        label = { Text(stringResource(R.string.tab_radio)) },
+                    )
+                    NavigationBarItem(
+                        selected = tab == TAB_PEOPLE,
+                        onClick = { tab = TAB_PEOPLE },
+                        icon = { Icon(Icons.Default.LocationOn, contentDescription = null) },
+                        label = { Text(stringResource(R.string.tab_people)) },
+                    )
+                    NavigationBarItem(
+                        selected = tab == TAB_CHAT,
+                        onClick = { tab = TAB_CHAT },
+                        icon = {
+                            BadgedBox(badge = { if (unread > 0) Badge { Text(if (unread > 99) "99+" else unread.toString()) } }) {
+                                Icon(painterResource(R.drawable.ic_chat), contentDescription = null)
+                            }
+                        },
+                        label = { Text(stringResource(R.string.tab_chat)) },
+                    )
+                }
+            }
         },
         snackbarHost = { SnackbarHost(snackbar) },
         contentWindowInsets = WindowInsets.systemBars.union(WindowInsets.displayCutout),
@@ -218,6 +300,16 @@ fun WalkieTalkieApp(
         if (!running) {
             RadioOff(onTurnOn, Modifier.padding(padding))
             return@Scaffold
+        }
+        when (tab) {
+            TAB_PEOPLE -> {
+                PeopleScreen(padding, onAllowFinding, onEnableBluetooth, onEnableLocation)
+                return@Scaffold
+            }
+            TAB_CHAT -> {
+                ChatScreen(padding, onRecordVoice)
+                return@Scaffold
+            }
         }
         val direction = LocalLayoutDirection.current
         LazyColumn(

@@ -49,8 +49,73 @@
     <string name="beeps">Beeps</string>
     <string name="volume_keys">Volume keys talk</string>
 
-    <!-- Group call -->
-    <string name="call_title">Group call</string>
+    <!-- Tabs -->
+    <string name="tab_radio">Radio</string>
+    <string name="tab_people">People</string>
+    <string name="tab_chat">Chat</string>
+    <string name="share_location">Share my location</string>
+    <string name="bluetooth_relay">Bluetooth relay</string>
+
+    <!-- People -->
+    <string name="people_list">List</string>
+    <string name="people_map">Map</string>
+    <string name="people_empty">No one else on this channel has shared a position yet. Everyone needs WalkieTalkie running, with Share my location on.</string>
+    <string name="my_position">Your position</string>
+    <string name="location_permission">Finding each other needs the location permission (and Nearby devices for Bluetooth).</string>
+    <string name="allow">Allow</string>
+    <string name="sharing_off">Sharing your location is off (menu ⋮). Others can\'t see where you are.</string>
+    <string name="location_off">Location is turned off in the phone\'s settings.</string>
+    <string name="turn_on_location">Turn on location</string>
+    <string name="gps_searching">Searching for GPS (satellites: %1$d). Go outdoors; without internet the first fix can take a minute or two.</string>
+    <string name="gps_ok">Shared with the group · ±%1$d m · satellites: %2$d</string>
+    <string name="bluetooth_off">Bluetooth is off: positions aren\'t passed on to people beyond the Wi-Fi.</string>
+    <string name="bluetooth_relaying">Passing positions on over Bluetooth to people beyond the Wi-Fi.</string>
+    <string name="precise_supported">This phone can measure precise distance (Wi-Fi RTT) to other phones that support it.</string>
+    <string name="distance_precise">%1$s (precise)</string>
+    <string name="distance_direction">%1$s %2$s</string>
+    <string name="no_position">Position unknown</string>
+    <string name="accuracy">±%1$d m</string>
+    <string name="via_bluetooth">via Bluetooth, hops: %1$d</string>
+    <string name="position_age">position %1$s</string>
+    <string name="last_heard">last heard %1$s</string>
+    <string name="battery">battery %1$d%%</string>
+    <string name="proximity_very_close">Very close (Bluetooth)</string>
+    <string name="proximity_close">Close by (Bluetooth)</string>
+    <string name="proximity_nearby">In Bluetooth range</string>
+    <string name="ring">Ring</string>
+    <string name="ring_title">%1$s is looking for you</string>
+    <string name="ring_text">Your phone rings so they can find you in the crowd.</string>
+    <string name="ring_stop">Stop</string>
+    <string name="just_now">just now</string>
+    <string name="ago_seconds">%1$d s ago</string>
+    <string name="ago_minutes">%1$d min ago</string>
+    <string name="ago_hours">%1$d h ago</string>
+
+    <!-- Map -->
+    <string name="map_none">No offline map yet. While you have internet, move the map to your area and tap Download this area. Or get it from someone nearby who has it.</string>
+    <string name="map_outside">This part isn\'t in your offline map.</string>
+    <string name="map_error">The map couldn\'t be downloaded. Check the internet connection and try again.</string>
+    <string name="map_too_large">That area is too large. Zoom in to a city or smaller, then download.</string>
+    <string name="map_downloading">Downloading the map…</string>
+    <string name="map_receiving">Getting the map from %1$s…</string>
+    <string name="map_get_from">Get map from %1$s</string>
+    <string name="map_download">Download this area</string>
+    <string name="map_center">Show my position</string>
+
+    <!-- Chat -->
+    <string name="chat_empty">Messages here go to everyone on this channel. People who are out of range get them when they come back.</string>
+    <string name="chat_hint">Message</string>
+    <string name="chat_send">Send</string>
+    <string name="chat_hold_to_record">Hold to record a voice message</string>
+    <string name="chat_recording">Recording %1$s · release to send</string>
+    <string name="chat_voice_length">Voice message · %1$s</string>
+    <string name="chat_voice_message">Voice message</string>
+    <string name="chat_play">Play</string>
+    <string name="chat_stop">Stop</string>
+    <string name="channel_messages">Messages</string>
+    <string name="channel_find">Someone is looking for you</string>
+
+    <!-- Group call -->    <string name="call_title">Group call</string>
     <string name="call_idle">Everyone talks at once, with video. Best close to the hotspot phone, for up to 6 people.</string>
     <string name="call_in_progress">In the call: %1$s</string>
     <string name="start_call">Start call</string>

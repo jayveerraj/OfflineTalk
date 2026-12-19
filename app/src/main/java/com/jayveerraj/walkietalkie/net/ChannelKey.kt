@@ -1,11 +1,13 @@
 package com.jayveerraj.walkietalkie.net
 
 import java.nio.ByteBuffer
+import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.Locale
 import javax.crypto.Cipher
 import javax.crypto.Mac
 import javax.crypto.spec.GCMParameterSpec
+import javax.crypto.spec.IvParameterSpec
 import javax.crypto.spec.SecretKeySpec
 import kotlin.experimental.xor
 
@@ -13,7 +15,13 @@ import kotlin.experimental.xor
  * The key of a private channel, made from its code. Everyone with the same code gets the same key,
  * so they can hear each other; without the code, packets can't be read or faked.
  */
-class ChannelKey private constructor(val code: String, private val key: SecretKeySpec, val room: Int) {
+class ChannelKey private constructor(
+    val code: String,
+    private val key: SecretKeySpec,
+    val room: Int,
+    private val relayKey: SecretKeySpec,
+    private val relayMacKey: ByteArray,
+) {
 
     /** AES-256-GCM. The nonce is the sender's random ID and its packet counter, so it is never reused. */
     fun seal(header: ByteArray, plain: ByteArray, sender: Long, seq: Int): ByteArray {
@@ -30,9 +38,35 @@ class ChannelKey private constructor(val code: String, private val key: SecretKe
         cipher.doFinal(data, offset, length)
     }.getOrNull()
 
+    /**
+     * For the tiny Bluetooth relay messages, where GCM's 16-byte tag doesn't fit: AES-CTR with the
+     * (unique per person and second) header as counter start, and a 4-byte HMAC over header and data.
+     */
+    fun relaySeal(header: ByteArray, plain: ByteArray): ByteArray {
+        val cipher = Cipher.getInstance("AES/CTR/NoPadding").apply { init(Cipher.ENCRYPT_MODE, relayKey, IvParameterSpec(relayIv(header))) }
+        val encrypted = cipher.doFinal(plain)
+        return encrypted + relayMac(header, encrypted)
+    }
+
+    fun relayOpen(header: ByteArray, data: ByteArray): ByteArray? {
+        if (data.size < RELAY_MAC) return null
+        val encrypted = data.copyOfRange(0, data.size - RELAY_MAC)
+        if (!MessageDigest.isEqual(relayMac(header, encrypted), data.copyOfRange(data.size - RELAY_MAC, data.size))) return null
+        return Cipher.getInstance("AES/CTR/NoPadding").apply { init(Cipher.DECRYPT_MODE, relayKey, IvParameterSpec(relayIv(header))) }.doFinal(encrypted)
+    }
+
+    private fun relayIv(header: ByteArray) = header.copyOf(16)
+
+    private fun relayMac(header: ByteArray, data: ByteArray): ByteArray =
+        Mac.getInstance("HmacSHA256").apply { init(SecretKeySpec(relayMacKey, "HmacSHA256")) }.run {
+            update(header)
+            doFinal(data)
+        }.copyOf(RELAY_MAC)
+
     companion object {
         const val MIN_LENGTH = 6
         const val MAX_LENGTH = 40
+        const val RELAY_MAC = 4
         private const val ITERATIONS = 100_000
         private const val TAG_BITS = 128
         private val SALT = "WalkieTalkie private channel v1".toByteArray()
@@ -52,7 +86,13 @@ class ChannelKey private constructor(val code: String, private val key: SecretKe
             val master = pbkdf2(normalized.toByteArray(Charsets.UTF_8), SALT, ITERATIONS, 32)
             val encryption = hmac(master, "encryption")
             val room = ByteBuffer.wrap(hmac(master, "room")).getInt()
-            return ChannelKey(normalized, SecretKeySpec(encryption, "AES"), Packets.privateRoom(room))
+            return ChannelKey(
+                normalized,
+                SecretKeySpec(encryption, "AES"),
+                Packets.privateRoom(room),
+                SecretKeySpec(hmac(master, "relay-encryption").copyOf(16), "AES"),
+                hmac(master, "relay-authentication"),
+            )
         }
 
         /** Codes are compared without case, spaces or dashes, as people type them differently. */

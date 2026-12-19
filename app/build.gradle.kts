@@ -23,7 +23,7 @@ android {
         // Each CI build gets a higher number, so a new APK installs as an update over the old one.
         versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
         versionName = "1.0.$versionCode"
-        // WebRTC (for calls) is native code; only phone processors are included, to keep the APK small.
+        // WebRTC (calls) and MapLibre (maps) are native code; only phone processors are included, to keep the APK small.
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")
         }
@@ -85,5 +85,6 @@ dependencies {
     implementation(libs.zxing.core)
     implementation(libs.zxing.android.embedded)
     implementation(libs.webrtc)
+    implementation(libs.maplibre)
     testImplementation(libs.kotlin.test.junit)
 }

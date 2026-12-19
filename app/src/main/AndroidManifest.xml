@@ -8,27 +8,38 @@
     <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
-    <!-- Starting this phone's own hotspot, and joining one from a QR code. Android 12 and older tie that to location; it is never used for location. -->
+    <!-- Hotspot and joining a Wi-Fi from a QR code; sharing your position with the group (only while Share my location is on); precise Wi-Fi distance between phones. -->
     <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
-    <uses-permission
-        android:name="android.permission.ACCESS_FINE_LOCATION"
-        android:maxSdkVersion="32" />
-    <uses-permission
-        android:name="android.permission.ACCESS_COARSE_LOCATION"
-        android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission
         android:name="android.permission.NEARBY_WIFI_DEVICES"
-        android:usesPermissionFlags="neverForLocation"
         tools:targetApi="33" />
-    <!-- Only while the talk button is held, or during a call. -->
+    <!-- Passing positions from phone to phone over Bluetooth, and its signal as a "how close" hint. -->
+    <uses-permission
+        android:name="android.permission.BLUETOOTH"
+        android:maxSdkVersion="30" />
+    <uses-permission
+        android:name="android.permission.BLUETOOTH_ADMIN"
+        android:maxSdkVersion="30" />
+    <uses-permission
+        android:name="android.permission.BLUETOOTH_SCAN"
+        android:usesPermissionFlags="neverForLocation"
+        tools:targetApi="31" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <!-- Ringing this phone when someone looks for it. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Only while the talk button is held, during a call, or while recording a voice message. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- Calls: switching to call audio and the loudspeaker. -->
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
-    <!-- Keeps listening with the screen off, like a real walkie-talkie. -->
+    <!-- Keeps listening and sharing with the screen off, like a real walkie-talkie. -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Scanning an invite QR code, and video in calls, only while the app is on screen. -->
     <uses-permission android:name="android.permission.CAMERA" />
@@ -41,6 +52,18 @@
         android:required="false" />
     <uses-feature
         android:name="android.hardware.wifi"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.location.gps"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.bluetooth_le"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.wifi.aware"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.wifi.rtt"
         android:required="false" />
 
     <!-- No backups of any kind: private channel codes never leave the phone. -->
@@ -68,7 +91,7 @@
         <service
             android:name=".RadioService"
             android:exported="false"
-            android:foregroundServiceType="connectedDevice|microphone" />
+            android:foregroundServiceType="connectedDevice|microphone|location" />
 
         <!-- The QR scanner may follow the phone's orientation. -->
         <activity
