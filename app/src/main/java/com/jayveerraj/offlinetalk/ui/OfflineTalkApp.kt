@@ -660,7 +660,7 @@ private fun TalkPanel(
 ) {
     Surface(color = MaterialTheme.colorScheme.surfaceContainer, tonalElevation = 2.dp) {
         Column(
-            Modifier.fillMaxWidth().navigationBarsPadding().padding(top = 12.dp, bottom = 16.dp),
+            Modifier.fillMaxWidth().navigationBarsPadding().padding(top = 8.dp, bottom = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             val label = when {
@@ -671,7 +671,7 @@ private fun TalkPanel(
                 else -> stringResource(R.string.hold_to_talk)
             }
             Text(label, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(4.dp))
             TalkButton(
                 enabled = running,
                 transmitting = transmitting,
@@ -718,14 +718,14 @@ private fun TalkButton(
     // Never keep sending when the button leaves the screen.
     DisposableEffect(Unit) { onDispose { release() } }
 
-    Box(Modifier.size(196.dp), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(120.dp), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val ring = 0.74f + 0.26f * shownLevel
             drawCircle(color.copy(alpha = 0.18f), radius = size.minDimension / 2 * ring)
         }
         Box(
             Modifier
-                .size(144.dp)
+                .size(88.dp)
                 .graphicsLayer {
                     scaleX = scale
                     scaleY = scale
@@ -752,7 +752,7 @@ private fun TalkButton(
                 },
             contentAlignment = Alignment.Center,
         ) {
-            Icon(painterResource(R.drawable.ic_mic), contentDescription = null, tint = contentColor, modifier = Modifier.size(56.dp))
+            Icon(painterResource(R.drawable.ic_mic), contentDescription = null, tint = contentColor, modifier = Modifier.size(36.dp))
         }
     }
 }
