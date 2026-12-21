@@ -74,7 +74,7 @@
         android:icon="@drawable/ic_launcher"
         android:label="@string/app_name"
         android:supportsRtl="true"
-        android:theme="@style/Theme.WalkieTalkie"
+        android:theme="@style/Theme.OfflineTalk"
         tools:targetApi="31">
 
         <activity

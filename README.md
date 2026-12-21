@@ -1,6 +1,8 @@
-# WalkieTalkie
+# Offline Talk
 
-A push-to-talk walkie-talkie for Android that works without mobile network, internet or SIM card. Phones talk to each other directly over Wi-Fi: one phone starts a hotspot, the others scan its QR code, and everyone holds the big button to talk. For people close together there is also a **group video call**, and for crowds (a fun fair, a festival, a trek) a **people finder** with an offline map and a **group chat** with voice messages, all still without internet.
+**Walkie-talkie, chat & find friends without internet.**
+
+Offline Talk is a push-to-talk walkie-talkie for Android that works without mobile network, internet or SIM card. Phones talk to each other directly over Wi-Fi: one phone starts a hotspot, the others scan its QR code, and everyone holds the big button to talk. For people close together there is also a **group video call**, and for crowds (a fun fair, a festival, a trek) a **people finder** with an offline map and a **group chat** with voice messages, all still without internet.
 
 ## Features
 
@@ -82,15 +84,15 @@ Permissions: microphone (talking, voice messages and calls), camera (scanning an
 - The hotspot phone uses the most battery, and keeping Wi-Fi awake for listening uses more battery than usual. Use **Turn off** when you don't need it.
 - Joining a Wi-Fi from a QR code asks for confirmation on Android 10 and newer, and the connection lasts while the radio is on. If it fails, join the Wi-Fi in Settings and scan again.
 - Some Wi-Fi networks isolate devices from each other (guest networks, "AP isolation"). Then phones can't hear each other; use a phone's hotspot instead.
-- While a VPN covers WalkieTalkie, Android may block what other phones send. The app shows a warning; exclude WalkieTalkie in the VPN app (in PrivacyShield or Rethink: **Apps → WalkieTalkie → Exclude**).
+- While a VPN covers Offline Talk, Android may block what other phones send. The app shows a warning; exclude Offline Talk in the VPN app (in PrivacyShield or Rethink: **Apps → Offline Talk → Exclude**).
 - No Bluetooth headset microphone for the walkie-talkie yet, and no talking from the notification or lock screen.
 
 ## Download / build
 
 The app is built by GitHub Actions ([`.github/workflows/android.yml`](.github/workflows/android.yml)) on every push to `main`, or manually from the **Actions** tab (**Android Build** → **Run workflow**).
 Only a signed release build is made: minified, without logging, and not debuggable. No debug or unsigned APK is ever built; the build fails if the key is missing.
-It is signed with the WalkieTalkie release key, stored only as GitHub Actions secrets (`WALKIETALKIE_KEYSTORE_BASE64`, `WALKIETALKIE_KEYSTORE_PASSWORD`, `WALKIETALKIE_KEY_ALIAS`), so every new build installs as an update.
-Download the newest signed APK from [WalkieTalkie.apk](https://github.com/jayveerraj/WalkieTalkie/releases/latest/download/WalkieTalkie.apk).
+It is signed with the Offline Talk release key, stored only as GitHub Actions secrets (`OFFLINETALK_KEYSTORE_BASE64`, `OFFLINETALK_KEYSTORE_PASSWORD`, `OFFLINETALK_KEY_ALIAS`), so every new build installs as an update.
+Download the newest signed APK from [OfflineTalk.apk](https://github.com/jayveerraj/OfflineTalk/releases/latest/download/OfflineTalk.apk).
 
 ## Credits
 

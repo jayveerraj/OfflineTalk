@@ -30,22 +30,22 @@ jobs:
     # The key only exists as GitHub Actions secrets, never in the repository.
     - name: Build signed release APK
       env:
-        WALKIETALKIE_KEYSTORE_BASE64: ${{ secrets.WALKIETALKIE_KEYSTORE_BASE64 }}
-        WALKIETALKIE_KEYSTORE_PASSWORD: ${{ secrets.WALKIETALKIE_KEYSTORE_PASSWORD }}
-        WALKIETALKIE_KEY_ALIAS: ${{ secrets.WALKIETALKIE_KEY_ALIAS }}
+        OFFLINETALK_KEYSTORE_BASE64: ${{ secrets.OFFLINETALK_KEYSTORE_BASE64 }}
+        OFFLINETALK_KEYSTORE_PASSWORD: ${{ secrets.OFFLINETALK_KEYSTORE_PASSWORD }}
+        OFFLINETALK_KEY_ALIAS: ${{ secrets.OFFLINETALK_KEY_ALIAS }}
       run: |
-        if [ -z "$WALKIETALKIE_KEYSTORE_BASE64" ] || [ -z "$WALKIETALKIE_KEYSTORE_PASSWORD" ] || [ -z "$WALKIETALKIE_KEY_ALIAS" ]; then
+        if [ -z "$OFFLINETALK_KEYSTORE_BASE64" ] || [ -z "$OFFLINETALK_KEYSTORE_PASSWORD" ] || [ -z "$OFFLINETALK_KEY_ALIAS" ]; then
           if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
             # Pull requests (for example from Dependabot) can't read the secrets, so they only check an unsigned build.
             ./gradlew :app:assembleRelease
             exit 0
           fi
-          echo "::error::The WALKIETALKIE_* signing secrets are missing, so no APK is built."
+          echo "::error::The OFFLINETALK_* signing secrets are missing, so no APK is built."
           exit 1
         fi
-        export WALKIETALKIE_KEYSTORE_FILE="$RUNNER_TEMP/walkietalkie-release.p12"
-        trap 'rm -f "$WALKIETALKIE_KEYSTORE_FILE"' EXIT
-        echo "$WALKIETALKIE_KEYSTORE_BASE64" | base64 --decode > "$WALKIETALKIE_KEYSTORE_FILE"
+        export OFFLINETALK_KEYSTORE_FILE="$RUNNER_TEMP/offlinetalk-release.p12"
+        trap 'rm -f "$OFFLINETALK_KEYSTORE_FILE"' EXIT
+        echo "$OFFLINETALK_KEYSTORE_BASE64" | base64 --decode > "$OFFLINETALK_KEYSTORE_FILE"
         ./gradlew :app:assembleRelease
     - name: Check APK signature
       if: github.event_name != 'pull_request'
@@ -56,12 +56,12 @@ jobs:
       if: github.event_name != 'pull_request'
       uses: actions/upload-artifact@v4
       with:
-        name: WalkieTalkie-release
+        name: OfflineTalk-release
         path: ./app/build/outputs/apk/release/app-release.apk
         if-no-files-found: error
 
   # Keeps one rolling release with the newest signed APK, so it can always be downloaded from
-  # https://github.com/jayveerraj/WalkieTalkie/releases/latest/download/WalkieTalkie.apk
+  # https://github.com/jayveerraj/OfflineTalk/releases/latest/download/OfflineTalk.apk
   publish:
     needs: build
     if: github.ref == 'refs/heads/main'
@@ -80,18 +80,18 @@ jobs:
     - name: Download release APK artifact
       uses: actions/download-artifact@v4
       with:
-        name: WalkieTalkie-release
+        name: OfflineTalk-release
     - name: Check APK signature
       run: |
         APKSIGNER="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -n 1)apksigner"
         "$APKSIGNER" verify app-release.apk
-        mv app-release.apk WalkieTalkie.apk
+        mv app-release.apk OfflineTalk.apk
     - name: Update the latest-build release
       env:
         GH_TOKEN: ${{ github.token }}
         GH_REPO: ${{ github.repository }}
       run: |
-        VERSION="$("$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -n 1)aapt2" dump badging WalkieTalkie.apk | sed -n "s/.*versionName='\([^']*\)'.*/\1/p" | head -n 1)"
+        VERSION="$("$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -n 1)aapt2" dump badging OfflineTalk.apk | sed -n "s/.*versionName='\([^']*\)'.*/\1/p" | head -n 1)"
         # Lists the commits since the APK in the previous latest-build release.
         PREV="$(git -C src rev-parse -q --verify 'refs/tags/latest-build^{commit}' || true)"
         if [ -n "$PREV" ] && git -C src merge-base --is-ancestor "$PREV" "$GITHUB_SHA"; then
@@ -103,8 +103,8 @@ jobs:
         NOTES="$(printf '## Changes\n%s\n\nSigned release APK built from %s by %s/%s/actions/runs/%s' "${CHANGES:-- No changes}" "$GITHUB_SHA" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID")"
         if gh release view latest-build > /dev/null 2>&1; then
           gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/latest-build" -f sha="$GITHUB_SHA" -F force=true > /dev/null
-          gh release upload latest-build WalkieTalkie.apk --clobber
+          gh release upload latest-build OfflineTalk.apk --clobber
           gh release edit latest-build --title "$TITLE" --notes "$NOTES" --latest
         else
-          gh release create latest-build WalkieTalkie.apk --target "$GITHUB_SHA" --title "$TITLE" --notes "$NOTES" --latest
+          gh release create latest-build OfflineTalk.apk --target "$GITHUB_SHA" --title "$TITLE" --notes "$NOTES" --latest
         fi

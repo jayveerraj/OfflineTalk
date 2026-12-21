@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">WalkieTalkie</string>
+    <string name="app_name">Offline Talk</string>
 
     <!-- Main screen -->
     <string name="this_phone">This phone</string>
@@ -11,7 +11,7 @@
     <string name="status_hotspot">Hosting a hotspot · %1$s</string>
     <string name="offline_hint">No Wi-Fi here? Tap Hotspot on one phone and let the others scan its QR code. No internet or SIM card is needed.</string>
     <string name="hotspot_hint">Keep this phone in the middle of the group: everyone must be in its Wi-Fi range, about 30 to 100 m in the open.</string>
-    <string name="vpn_warning">A VPN is on and may block other phones. Exclude WalkieTalkie in the VPN app.</string>
+    <string name="vpn_warning">A VPN is on and may block other phones. Exclude Offline Talk in the VPN app.</string>
     <string name="joining_wifi">Joining %1$s…</string>
     <string name="hotspot">Hotspot</string>
     <string name="stop_hotspot">Stop</string>
@@ -29,7 +29,7 @@
     <string name="leave">Leave</string>
 
     <string name="on_this_channel">On this channel</string>
-    <string name="nobody_here">No one else here yet. The others need WalkieTalkie open on the same Wi-Fi or hotspot, on channel %1$d.</string>
+    <string name="nobody_here">No one else here yet. The others need Offline Talk open on the same Wi-Fi or hotspot, on channel %1$d.</string>
     <string name="nobody_here_private">No one else here yet. The others need the same code, on the same Wi-Fi or hotspot.</string>
     <plurals name="elsewhere">
         <item quantity="one">%d more on another channel</item>
@@ -59,7 +59,7 @@
     <!-- People -->
     <string name="people_list">List</string>
     <string name="people_map">Map</string>
-    <string name="people_empty">No one else on this channel has shared a position yet. Everyone needs WalkieTalkie running, with Share my location on.</string>
+    <string name="people_empty">No one else on this channel has shared a position yet. Everyone needs Offline Talk running, with Share my location on.</string>
     <string name="my_position">Your position</string>
     <string name="location_permission">Finding each other needs the location permission (and Nearby devices for Bluetooth).</string>
     <string name="allow">Allow</string>
@@ -134,8 +134,8 @@
 
     <!-- Dialogs -->
     <string name="invite_title">Invite others</string>
-    <string name="invite_explain">On the other phone, open WalkieTalkie, tap Scan and point it at this code. It joins this channel.</string>
-    <string name="invite_explain_hotspot">On the other phone, open WalkieTalkie, tap Scan and point it at this code. It joins this hotspot and channel in one step.</string>
+    <string name="invite_explain">On the other phone, open Offline Talk, tap Scan and point it at this code. It joins this channel.</string>
+    <string name="invite_explain_hotspot">On the other phone, open Offline Talk, tap Scan and point it at this code. It joins this hotspot and channel in one step.</string>
     <string name="invite_manual">Or join the Wi-Fi \"%1$s\" with the password %2$s in Settings, then pick the same channel.</string>
     <string name="invite_manual_open">Or join the Wi-Fi \"%1$s\" in Settings, then pick the same channel.</string>
     <string name="invite_no_network">Not connected to Wi-Fi. Start a hotspot first, or join the same Wi-Fi as the others.</string>
@@ -160,7 +160,7 @@
     <string name="mic_permission">Talking needs the microphone permission.</string>
     <string name="error_microphone">The microphone isn\'t available. Another app may be using it.</string>
     <string name="error_start">Couldn\'t start the radio. Close other walkie-talkie apps and try again.</string>
-    <string name="error_not_join_code">That\'s not a WalkieTalkie or Wi-Fi QR code.</string>
+    <string name="error_not_join_code">That\'s not an Offline Talk or Wi-Fi QR code.</string>
     <string name="joined_channel">Switched to the channel from the QR code.</string>
     <string name="joined_wifi">Connected to %1$s</string>
     <string name="error_join_wifi">Couldn\'t join %1$s. Join it in the Wi-Fi settings, then scan again.</string>

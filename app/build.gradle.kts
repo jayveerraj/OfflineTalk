@@ -13,11 +13,11 @@ kotlin {
 }
 
 android {
-    namespace = "com.jayveerraj.walkietalkie"
+    namespace = "com.jayveerraj.offlinetalk"
     compileSdk = libs.versions.android.compileSdk.get().toInt()
 
     defaultConfig {
-        applicationId = "com.jayveerraj.walkietalkie"
+        applicationId = "com.jayveerraj.offlinetalk"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         // Each CI build gets a higher number, so a new APK installs as an update over the old one.
@@ -48,13 +48,13 @@ android {
     }
     signingConfigs {
         // The release key only exists as a GitHub Actions secret, never in the repository.
-        System.getenv("WALKIETALKIE_KEYSTORE_FILE")?.let { keystore ->
+        System.getenv("OFFLINETALK_KEYSTORE_FILE")?.let { keystore ->
             create("release") {
                 storeFile = file(keystore)
                 storeType = "pkcs12"
-                storePassword = System.getenv("WALKIETALKIE_KEYSTORE_PASSWORD")
-                keyAlias = System.getenv("WALKIETALKIE_KEY_ALIAS")
-                keyPassword = System.getenv("WALKIETALKIE_KEYSTORE_PASSWORD")
+                storePassword = System.getenv("OFFLINETALK_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("OFFLINETALK_KEY_ALIAS")
+                keyPassword = System.getenv("OFFLINETALK_KEYSTORE_PASSWORD")
             }
         }
     }

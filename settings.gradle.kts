@@ -1,4 +1,4 @@
-rootProject.name = "WalkieTalkie"
+rootProject.name = "OfflineTalk"
 
 pluginManagement {
     repositories {

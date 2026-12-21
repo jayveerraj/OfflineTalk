@@ -3,7 +3,7 @@
     <color name="launcher_background">#E65100</color>
     <color name="window_background">#FFFFFFFF</color>
 
-    <style name="Theme.WalkieTalkie" parent="android:Theme.Material.Light.NoActionBar">
+    <style name="Theme.OfflineTalk" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/window_background</item>
     </style>
 </resources>

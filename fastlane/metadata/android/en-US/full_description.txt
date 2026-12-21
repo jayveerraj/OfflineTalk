@@ -1,4 +1,4 @@
-A push-to-talk walkie-talkie that works without mobile network, internet or SIM card. Phones talk to each other directly over Wi-Fi: one phone starts a hotspot, the others scan its QR code, and everyone holds the big button to talk.
+Walkie-talkie, chat & find friends without internet. Offline Talk is a push-to-talk walkie-talkie with group video calls, a group chat and a people finder, all working without mobile network, internet or SIM card. Phones talk to each other directly over Wi-Fi: one phone starts a hotspot, the others scan its QR code, and everyone holds the big button to talk.
 
 <b>Features</b>
 <ul>
