@@ -15,7 +15,7 @@ import java.util.concurrent.RejectedExecutionException
  * Carries call set-up and chat messages, which are too large for one UDP packet: one short TCP connection
  * per message, on the same port number as the radio. Messages are packets in the usual format.
  */
-class Signaling(private val port: Int, private val onMessage: (ByteArray) -> Unit) {
+class Signaling(private val onMessage: (ByteArray) -> Unit) {
     @Volatile private var server: ServerSocket? = null
     @Volatile private var network: Network? = null
     @Volatile private var running = false
@@ -29,7 +29,7 @@ class Signaling(private val port: Int, private val onMessage: (ByteArray) -> Uni
         val socket = try {
             ServerSocket().apply {
                 reuseAddress = true
-                bind(InetSocketAddress(port), BACKLOG)
+                bind(InetSocketAddress(Packets.PORT), BACKLOG)
             }
         } catch (e: IOException) {
             return false
@@ -68,7 +68,7 @@ class Signaling(private val port: Int, private val onMessage: (ByteArray) -> Uni
             val socket = network?.socketFactory?.createSocket() ?: Socket()
             socket.use {
                 it.soTimeout = TIMEOUT_MS
-                it.connect(InetSocketAddress(address, port), TIMEOUT_MS)
+                it.connect(InetSocketAddress(address, Packets.PORT), TIMEOUT_MS)
                 val output = DataOutputStream(it.getOutputStream())
                 output.writeInt(bytes.size)
                 output.write(bytes)

@@ -11,7 +11,7 @@ import java.net.InetSocketAddress
  * One UDP socket for everything. Bound to the Wi-Fi network when this phone has joined one, because
  * Android otherwise sends through mobile data when the Wi-Fi has no internet.
  */
-class Transport(private val port: Int, private val onPacket: (ByteArray, Int, InetAddress) -> Unit) {
+class Transport(private val onPacket: (ByteArray, Int, InetAddress) -> Unit) {
     @Volatile private var socket: DatagramSocket? = null
     @Volatile private var running = false
     private var thread: Thread? = null
@@ -38,7 +38,7 @@ class Transport(private val port: Int, private val onPacket: (ByteArray, Int, In
 
     fun send(bytes: ByteArray, address: InetAddress) {
         try {
-            socket?.send(DatagramPacket(bytes, bytes.size, address, port))
+            socket?.send(DatagramPacket(bytes, bytes.size, address, Packets.PORT))
         } catch (e: IOException) {
             // Unreachable address or network gone; the next packet tries again.
         } catch (e: SecurityException) {
@@ -58,7 +58,7 @@ class Transport(private val port: Int, private val onPacket: (ByteArray, Int, In
             DatagramSocket(null).apply {
                 reuseAddress = true
                 broadcast = true
-                bind(InetSocketAddress(port))
+                bind(InetSocketAddress(Packets.PORT))
             }
         } catch (e: IOException) {
             return null

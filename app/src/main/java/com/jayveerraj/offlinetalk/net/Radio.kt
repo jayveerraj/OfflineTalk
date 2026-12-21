@@ -48,8 +48,8 @@ class Radio(private val listener: Listener) {
 
     private val seq = AtomicInteger()
     private val peers = PeerTable(PEER_TIMEOUT_MS)
-    private val transport = Transport(Packets.PORT, ::receive)
-    private val signaling = Signaling(Packets.PORT, ::receiveTcp)
+    private val transport = Transport(::receive)
+    private val signaling = Signaling(::receiveTcp)
     private val executor = Executors.newSingleThreadScheduledExecutor { Thread(it, "radio").apply { isDaemon = true } }
     @Volatile private var tuning = Tuning(0, null)
     @Volatile private var name = ""
