@@ -13,3 +13,6 @@
 # WebRTC's native code calls into its Java classes by name.
 -keep class org.webrtc.** { *; }
 -dontwarn org.webrtc.**
+# Its JNI helper classes are looked up by name from native code too.
+-keep class org.jni_zero.** { *; }
+-dontwarn org.jni_zero.**
