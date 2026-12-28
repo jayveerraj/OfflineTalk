@@ -6,13 +6,13 @@ android-targetSdk = "36"
 kotlin = "2.2.21"
 compose-bom = "2024.12.01"
 androidx-activityCompose = "1.9.3"
-androidx-core-ktx = "1.13.1"
+androidx-core-ktx = "1.20.0"
 androidx-lifecycle = "2.8.7"
 kotlinx-coroutines = "1.9.0"
-zxing-core = "3.5.3"
+zxing-core = "3.6.0"
 zxing-android-embedded = "4.3.0"
 webrtc = "150.7871.10"
-maplibre = "13.8.0"
+maplibre = "13.8.1"
 
 [libraries]
 compose-bom = { module = "androidx.compose:compose-bom", version.ref = "compose-bom" }
