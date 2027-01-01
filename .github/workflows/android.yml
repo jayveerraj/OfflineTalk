@@ -12,9 +12,9 @@ jobs:
 
     steps:
     - name: Clone repository
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
     - name: Set up JDK 17
-      uses: actions/setup-java@v4
+      uses: actions/setup-java@v6
       with:
         java-version: "17"
         distribution: "temurin"
@@ -54,7 +54,7 @@ jobs:
         "$APKSIGNER" verify --print-certs app/build/outputs/apk/release/app-release.apk
     - name: Upload release APK artifact
       if: github.event_name != 'pull_request'
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v7
       with:
         name: OfflineTalk-release
         path: ./app/build/outputs/apk/release/app-release.apk
@@ -73,12 +73,12 @@ jobs:
 
     steps:
     - name: Clone repository with history
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
       with:
         fetch-depth: 0
         path: src
     - name: Download release APK artifact
-      uses: actions/download-artifact@v4
+      uses: actions/download-artifact@v8
       with:
         name: OfflineTalk-release
     - name: Check APK signature
